@@ -7,4 +7,49 @@ $('history').onclick=()=>{view='history';load()};
 $('active').onclick=()=>{view='active';load()};
 $('endEvent').onclick=async()=>{password=$('password').value;if(!confirm('Archive all PICKED UP vendor orders? Unfinished orders will stay active.'))return;try{const r=await (await api('/api/admin/vendor-orders/archive',{method:'POST'})).json();view='active';await load();$('message').textContent=r.archived+' completed orders archived.'}catch(e){$('message').textContent=e.message}};
 $('export').onclick=()=>{if(!currentOrders.length){$('message').textContent='Load orders first.';return}const cols=['id','createdAt','archivedAt','name','contact','quantity','total','status','notes'];const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[cols.join(','),...currentOrders.map(o=>cols.map(k=>esc(o[k])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='vendor-'+view+'-orders.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)};
+const originalLoad = load;
+load = async function() {
+  await originalLoad();
+  if ($('message').textContent || view !== 'active') return;
+  const cards = $('orders').querySelectorAll('article');
+  currentOrders.forEach((o,i)=>{
+    if (!cards[i] || !['PAID','IN_PROGRESS','READY'].includes(o.status) || !o.photoCount) return;
+    const b=document.createElement('button');
+    b.type='button'; b.textContent='Send to Print Studio'; b.style.background='#a66b76';
+    b.onclick=()=>sendToStudio(o,b); cards[i].append(b);
+  });
+};
+$('load').onclick=load;
+async function sendToStudio(o,b){
+  const tab=window.open('/magnet-print-studio.html','_blank');
+  if(!tab){$('message').textContent='Allow pop-ups and try again.';return;}
+  b.disabled=true; $('message').textContent='Preparing photos. Sign into Print Studio if prompted.';
+  let listener,timer;
+  try {
+    const ready=new Promise((resolve,reject)=>{
+      listener=e=>{if(e.origin===location.origin && e.source===tab && e.data?.type==='TMMC_STUDIO_READY')resolve();};
+      window.addEventListener('message',listener);
+      timer=setTimeout(()=>reject(Error('Studio did not open in time. Please retry.')),120000);
+    });
+    const photos=Promise.all(Array.from({length:o.photoCount},async(_,i)=>{
+      const r=await api('/api/admin/vendor-orders/'+encodeURIComponent(o.id)+'/photos/'+(i+1));
+      return r.blob();
+    }));
+    const [,files]=await Promise.all([ready,photos]);
+    clearTimeout(timer);window.removeEventListener('message',listener);
+    const result=new Promise((resolve,reject)=>{
+      listener=e=>{if(e.origin!==location.origin||e.source!==tab||e.data?.orderId!==o.id)return;
+        if(e.data.type==='TMMC_IMPORT_DONE')resolve(e.data.imported);
+        if(e.data.type==='TMMC_IMPORT_ERROR')reject(Error('Studio could not import photos.'));
+      };
+      window.addEventListener('message',listener);
+      timer=setTimeout(()=>reject(Error('Import not confirmed. Check the studio before retrying.')),120000);
+    });
+    tab.postMessage({type:'TMMC_VENDOR_PHOTOS',orderId:o.id,customerName:o.name,files},location.origin);
+    const count=await result;
+    $('message').textContent=`Imported ${count} of ${files.length} photos for ${o.id}.`;
+  }catch(e){$('message').textContent=e.message;}
+  finally{clearTimeout(timer);window.removeEventListener('message',listener);b.disabled=false;}
+}
+
 </script></html>
