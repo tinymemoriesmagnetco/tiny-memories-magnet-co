@@ -1,3 +1,4 @@
+
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "tiny-memories-magnet-co",
@@ -15,7 +16,10 @@
 
   "assets": {
     "directory": "./",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/magnet-print-studio*"
+    ]
   },
 
   "d1_databases": [
