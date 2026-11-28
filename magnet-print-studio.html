@@ -114,9 +114,9 @@ button:disabled {
   margin: 0 auto 30px;
   background: white;
   display: grid;
-  grid-template-columns: repeat(3, 2.5in);
-  grid-template-rows: repeat(4, 2.5in);
-  gap: .1in;
+  grid-template-columns: repeat(2, 2.5in);
+  grid-template-rows: repeat(3, 2.5in);
+  gap: .5in;
   align-content: center;
   justify-content: center;
   box-shadow: 0 3px 15px #0002;
@@ -351,7 +351,7 @@ input[type="range"] {
   <br>
   Click an existing photo to edit, replace or duplicate it.
   <br>
-  2 × 2-inch photos • 2.5-inch cutting guides
+  2 × 2-inch photos • 2.5-inch cutting guides • 6 magnets per sheet
 </div>
 
 <div style="text-align:center"><a id="pdfLink" target="_blank" rel="noopener" hidden>Open generated PDF</a></div>
@@ -401,7 +401,7 @@ input[type="range"] {
 
 <script>
 
-let slots = Array(12).fill(null);
+let slots = Array(6).fill(null);
 let selected = -1;
 let uploadTarget = -1;
 let busy = false;
@@ -481,7 +481,7 @@ function addSheet() {
 
   if (busy) return;
 
-  slots.push(...Array(12).fill(null));
+  slots.push(...Array(6).fill(null));
 
   render();
 
@@ -493,7 +493,7 @@ function firstEmptySlot() {
 
   if (index === -1) {
 
-    slots.push(...Array(12).fill(null));
+    slots.push(...Array(6).fill(null));
 
     index = slots.indexOf(null);
 
@@ -808,7 +808,7 @@ function render() {
 
   workspace.innerHTML = "";
 
-  const pages = slots.length / 12;
+  const pages = slots.length / 6;
 
   const total = slots.filter(Boolean).length;
 
@@ -830,17 +830,17 @@ function render() {
     sheet.className = "sheet";
 
     const pagePhotos = slots.slice(
-      page * 12,
-      page * 12 + 12
+      page * 6,
+      page * 6 + 6
     );
 
     if (!pagePhotos.some(Boolean)) {
       sheet.classList.add("no-photos");
     }
 
-    for (let slot = 0; slot < 12; slot++) {
+    for (let slot = 0; slot < 6; slot++) {
 
-      const index = page * 12 + slot;
+      const index = page * 6 + slot;
 
       const magnet = document.createElement("div");
 
@@ -1021,7 +1021,7 @@ function clearAll() {
     URL.revokeObjectURL(url);
   });
 
-  slots = Array(12).fill(null);
+  slots = Array(6).fill(null);
 
   selected = -1;
 
@@ -1078,11 +1078,11 @@ async function printSheets(calibration=false) {
     if(calibration) {
       pages.push({images:[],commands:[roundedGuide(36,576),"0 G 0.5 w [3 3] 0 d 54 594 144 144 re S","[] 0 d 36 480 72 72 re S"]});
     } else {
-      for(let start=0;start<slots.length;start+=12) {
+      for(let start=0;start<slots.length;start+=6) {
         const page={images:[],commands:[]};
-        for(let i=0;i<12;i++) {
+        for(let i=0;i<6;i++) {
           const photo=slots[start+i]; if(!photo) continue;
-          const x=28.8+(i%3)*187.2, y=25.2+(3-Math.floor(i/3))*187.2;
+          const x=108+(i%2)*216, y=90+(2-Math.floor(i/2))*216;
           const bytes=await photoBytes(photo); const n=page.images.length;
           page.images.push({bytes});
           page.commands.push(`q 144 0 0 144 ${x+18} ${y+18} cm /I${n} Do Q`,roundedGuide(x,y));
