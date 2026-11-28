@@ -5,6 +5,34 @@ export default {
     const path = url.pathname;
     const method = request.method;
 
+    // PRIVATE MAGNET PRINT STUDIO
+    if (/^\/magnet-print-studio/i.test(path)) {
+      const headers = {
+        "Cache-Control": "private, no-store",
+        "X-Robots-Tag": "noindex, nofollow"
+      };
+      if (!env.MAGNET_STUDIO_PASSWORD) {
+        return new Response("Studio password is not configured.", { status: 503, headers });
+      }
+      const authorization = request.headers.get("Authorization") || "";
+      let authorized = false;
+      try {
+        const expected = new TextEncoder().encode("Basic " + btoa("studio:" + env.MAGNET_STUDIO_PASSWORD));
+        const supplied = new TextEncoder().encode(authorization);
+        authorized = supplied.length === expected.length && crypto.subtle.timingSafeEqual(supplied, expected);
+      } catch { authorized = false; }
+      if (!authorized) {
+        return new Response("Magnet Print Studio is private.", {
+          status: 401,
+          headers: { ...headers, "WWW-Authenticate": 'Basic realm="Magnet Print Studio"' }
+        });
+      }
+      const response = await env.ASSETS.fetch(request);
+      const responseHeaders = new Headers(response.headers);
+      for (const [key, value] of Object.entries(headers)) responseHeaders.set(key, value);
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers: responseHeaders });
+    }
+
     if (path === "/api/health" && method === "GET") {
       return json({
         ok: true,
