@@ -355,6 +355,7 @@ input[type="range"] {
 </div>
 
 <div style="text-align:center"><a id="pdfLink" target="_blank" rel="noopener" hidden>Open generated PDF</a></div>
+<p id="importNotice" role="status" style="text-align:center;font-weight:bold"></p>
 <div id="count"></div>
 
 <div class="editor" id="editor" hidden>
@@ -1100,6 +1101,24 @@ async function printSheets(calibration=false) {
 }
 
 render();
+
+// Receive photos from the same-origin vendor admin window only.
+let orderImported = false;
+window.addEventListener("message", async event => {
+  if (event.origin !== location.origin || event.source !== window.opener || event.data?.type !== "TMMC_VENDOR_PHOTOS") return;
+  const {files, orderId, customerName} = event.data;
+  if (orderImported || slots.some(Boolean) || busy || !Array.isArray(files) || !files.length || files.length > 9 || !files.every(f => f instanceof Blob && f.type.startsWith("image/"))) {
+    event.source.postMessage({type:"TMMC_IMPORT_ERROR",orderId},location.origin); return;
+  }
+  orderImported = true;
+  const before = slots.filter(Boolean).length;
+  await insertFiles(files.map((f,i)=>new File([f],`magnet-${i+1}.jpg`,{type:f.type})));
+  const imported = slots.filter(Boolean).length-before;
+  document.getElementById("importNotice").textContent = `Vendor order ${orderId} ${customerName ? "• " + customerName : ""}: ${imported} of ${files.length} photos imported.`;
+  event.source.postMessage({type:"TMMC_IMPORT_DONE",orderId,imported},location.origin);
+});
+if (window.opener) window.opener.postMessage({type:"TMMC_STUDIO_READY"},location.origin);
+
 
 </script>
 
