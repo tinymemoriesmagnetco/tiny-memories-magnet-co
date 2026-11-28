@@ -1,0 +1,1073 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Magnet Print Studio | Tiny Memories Magnet Co.</title>
+
+<style>
+:root {
+  --sage: #75886d;
+  --dark: #3e4c3a;
+  --rose: #c9939b;
+  --ivory: #fbf8f2;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ivory);
+  color: var(--dark);
+  font-family: Arial, sans-serif;
+}
+
+header {
+  background: white;
+  text-align: center;
+  padding: 25px 15px;
+  border-bottom: 2px solid var(--rose);
+}
+
+header h1 {
+  font-family: Georgia, serif;
+  margin: 10px 0;
+  font-size: 32px;
+}
+
+header p {
+  margin: 8px 0;
+}
+
+.brand {
+  font-size: 12px;
+  letter-spacing: 3px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+}
+
+button {
+  background: var(--sage);
+  color: white;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+button:hover {
+  filter: brightness(.93);
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.rose {
+  background: var(--rose);
+}
+
+.secondary {
+  background: white;
+  color: var(--dark);
+  border: 1px solid var(--sage);
+}
+
+.instructions {
+  text-align: center;
+  font-size: 14px;
+  padding: 0 15px 15px;
+  line-height: 1.7;
+}
+
+#count {
+  text-align: center;
+  font-weight: bold;
+  padding: 10px;
+}
+
+#workspace {
+  overflow-x: auto;
+  padding: 20px;
+}
+
+.page-label {
+  text-align: center;
+  font-weight: bold;
+  margin: 15px 0;
+}
+
+.sheet {
+  width: 8.5in;
+  height: 11in;
+  margin: 0 auto 30px;
+  background: white;
+  display: grid;
+  grid-template-columns: repeat(3, 2.375in);
+  grid-template-rows: repeat(4, 2.375in);
+  gap: .125in;
+  align-content: center;
+  justify-content: center;
+  box-shadow: 0 3px 15px #0002;
+}
+
+.magnet {
+  width: 2.375in;
+  height: 2.375in;
+  border: .5pt dashed #777;
+  border-radius: .15in;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.magnet.selected {
+  outline: 3px solid var(--rose);
+}
+
+.magnet.drag-over {
+  background: #e4eddf;
+  outline: 3px solid var(--sage);
+}
+
+.photo {
+  width: 2in;
+  height: 2in;
+  overflow: hidden;
+  position: relative;
+  background: white;
+  touch-action: none;
+  cursor: grab;
+}
+
+.photo:active {
+  cursor: grabbing;
+}
+
+.photo img {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  user-select: none;
+  transform: translate(-50%, -50%);
+}
+
+.placeholder {
+  width: 2in;
+  height: 2in;
+  background: #f5f7f3;
+  border: 1px dashed #c3cdbd;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--sage);
+  text-align: center;
+  gap: 7px;
+}
+
+.placeholder:hover {
+  background: #e8eee4;
+}
+
+.plus {
+  font-size: 34px;
+  font-weight: normal;
+}
+
+.placeholder small {
+  font-size: 11px;
+  color: #888;
+}
+
+.slot-number {
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  font-size: 10px;
+  color: #999;
+}
+
+.editor {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: white;
+  padding: 15px;
+  border-bottom: 1px solid #ddd;
+  box-shadow: 0 3px 8px #0001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.editor[hidden] {
+  display: none;
+}
+
+input[type="range"] {
+  accent-color: var(--sage);
+  width: 130px;
+}
+
+.editor label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@page {
+  size: letter portrait;
+  margin: 0;
+}
+
+@media print {
+
+  html, body {
+    width: 8.5in;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white;
+  }
+
+  header,
+  .toolbar,
+  .instructions,
+  #count,
+  .editor,
+  .page-label,
+  .slot-number {
+    display: none !important;
+  }
+
+  #workspace {
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .sheet {
+    margin: 0;
+    box-shadow: none;
+    break-after: page;
+    page-break-after: always;
+    break-inside: avoid;
+  }
+
+  .sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .sheet.no-photos {
+    display: none;
+  }
+
+  .sheet.last-print {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .magnet.selected {
+    outline: none;
+  }
+
+  .magnet.empty {
+    visibility: hidden;
+  }
+
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <p class="brand">TINY MEMORIES MAGNET CO.</p>
+  <h1>Magnet Print Studio ♡</h1>
+  <p>Upload. Adjust. Print. Cut.</p>
+</header>
+
+<div class="toolbar">
+
+  <button id="bulkButton">
+    + Upload Multiple Photos
+  </button>
+
+  <button class="secondary" onclick="addSheet()">
+    + Add Sheet
+  </button>
+
+  <button onclick="printSheets()">
+    Print Magnets
+  </button>
+
+  <button class="rose" onclick="clearAll()">
+    Clear All
+  </button>
+
+</div>
+
+<input
+  type="file"
+  id="bulkUpload"
+  accept="image/*"
+  multiple
+  hidden
+>
+
+<input
+  type="file"
+  id="singleUpload"
+  accept="image/*"
+  hidden
+>
+
+<div class="instructions">
+  Click an empty square or drag and drop a photo into it.
+  <br>
+  Click an existing photo to edit, replace or duplicate it.
+  <br>
+  2 × 2-inch photos • 2.375-inch cutting guides
+</div>
+
+<div id="count"></div>
+
+<div class="editor" id="editor" hidden>
+
+  <strong id="selectedLabel">
+    Edit Photo
+  </strong>
+
+  <label>
+    Zoom
+    <input
+      type="range"
+      id="zoom"
+      min="1"
+      max="4"
+      step="0.01"
+      value="1"
+    >
+  </label>
+
+  <button class="secondary" onclick="resetPhoto()">
+    Reset
+  </button>
+
+  <button onclick="replacePhoto()">
+    Replace Photo
+  </button>
+
+  <button onclick="duplicatePhoto()">
+    Duplicate
+  </button>
+
+  <button class="rose" onclick="removePhoto()">
+    Remove
+  </button>
+
+  <button class="secondary" onclick="deselectPhoto()">
+    Done
+  </button>
+
+</div>
+
+<div id="workspace"></div>
+
+<script>
+
+let slots = Array(12).fill(null);
+let selected = -1;
+let uploadTarget = -1;
+let busy = false;
+
+const workspace = document.getElementById("workspace");
+const bulkUpload = document.getElementById("bulkUpload");
+const singleUpload = document.getElementById("singleUpload");
+const editor = document.getElementById("editor");
+const zoom = document.getElementById("zoom");
+
+document.getElementById("bulkButton")
+  .addEventListener("click", () => {
+    if (!busy) bulkUpload.click();
+  });
+
+function setBusy(value) {
+
+  busy = value;
+
+  document.querySelectorAll("button").forEach(button => {
+    button.disabled = value;
+  });
+
+}
+
+function loadPhoto(file) {
+
+  return new Promise((resolve, reject) => {
+
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+
+      resolve({
+        src: url,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+        zoom: 1,
+        x: 0,
+        y: 0
+      });
+
+    };
+
+    img.onerror = () => {
+
+      URL.revokeObjectURL(url);
+
+      reject(
+        new Error("Unable to open " + file.name)
+      );
+
+    };
+
+    img.src = url;
+
+  });
+
+}
+
+function releasePhoto(photo) {
+
+  if (!photo) return;
+
+  const stillUsed = slots.some(
+    item => item && item.src === photo.src
+  );
+
+  if (!stillUsed) {
+    URL.revokeObjectURL(photo.src);
+  }
+
+}
+
+function addSheet() {
+
+  if (busy) return;
+
+  slots.push(...Array(12).fill(null));
+
+  render();
+
+}
+
+function firstEmptySlot() {
+
+  let index = slots.indexOf(null);
+
+  if (index === -1) {
+
+    slots.push(...Array(12).fill(null));
+
+    index = slots.indexOf(null);
+
+  }
+
+  return index;
+
+}
+
+async function insertFiles(files, target = null) {
+
+  if (busy || !files.length) return;
+
+  setBusy(true);
+
+  let failed = 0;
+
+  try {
+
+    for (let i = 0; i < files.length; i++) {
+
+      try {
+
+        const photo = await loadPhoto(files[i]);
+
+        const index =
+          i === 0 && target !== null
+            ? target
+            : firstEmptySlot();
+
+        const previous = slots[index];
+
+        slots[index] = photo;
+
+        releasePhoto(previous);
+
+        selected = index;
+
+      } catch (error) {
+
+        failed++;
+
+      }
+
+    }
+
+    render();
+
+  } finally {
+
+    setBusy(false);
+
+  }
+
+  if (failed) {
+
+    alert(
+      failed + " photo(s) could not be opened. " +
+      "Please try JPG or PNG files."
+    );
+
+  }
+
+}
+
+bulkUpload.addEventListener("change", function () {
+
+  const files = Array.from(this.files);
+
+  this.value = "";
+
+  insertFiles(files);
+
+});
+
+singleUpload.addEventListener("change", function () {
+
+  const files = Array.from(this.files);
+  const target = uploadTarget;
+
+  this.value = "";
+  uploadTarget = -1;
+
+  if (files.length && target >= 0) {
+    insertFiles(files, target);
+  }
+
+});
+
+function openSlot(index) {
+
+  if (busy) return;
+
+  uploadTarget = index;
+
+  singleUpload.click();
+
+}
+
+function replacePhoto() {
+
+  if (selected < 0) return;
+
+  openSlot(selected);
+
+}
+
+function dimensions(photo) {
+
+  const ratio = photo.width / photo.height;
+
+  return {
+    w: Math.max(1, ratio) * photo.zoom,
+    h: Math.max(1, 1 / ratio) * photo.zoom
+  };
+
+}
+
+function constrain(photo) {
+
+  const { w, h } = dimensions(photo);
+
+  const maxX = (w - 1) / 2;
+  const maxY = (h - 1) / 2;
+
+  photo.x = Math.max(
+    -maxX,
+    Math.min(maxX, photo.x)
+  );
+
+  photo.y = Math.max(
+    -maxY,
+    Math.min(maxY, photo.y)
+  );
+
+}
+
+function updateImage(index) {
+
+  const photo = slots[index];
+
+  const img = document.getElementById(
+    "image-" + index
+  );
+
+  if (!photo || !img) return;
+
+  constrain(photo);
+
+  const { w, h } = dimensions(photo);
+
+  img.style.width = (w * 100) + "%";
+  img.style.height = (h * 100) + "%";
+
+  img.style.left =
+    (50 + photo.x * 100) + "%";
+
+  img.style.top =
+    (50 + photo.y * 100) + "%";
+
+}
+
+function selectPhoto(index) {
+
+  if (busy || !slots[index]) return;
+
+  selected = index;
+
+  document.querySelectorAll(".magnet")
+    .forEach(el => {
+      el.classList.remove("selected");
+    });
+
+  const magnet = document.getElementById(
+    "magnet-" + index
+  );
+
+  if (magnet) {
+    magnet.classList.add("selected");
+  }
+
+  document.getElementById("selectedLabel")
+    .textContent = "Editing Magnet " + (index + 1);
+
+  editor.hidden = false;
+
+  zoom.value = slots[index].zoom;
+
+}
+
+function deselectPhoto() {
+
+  selected = -1;
+
+  editor.hidden = true;
+
+  document.querySelectorAll(".magnet")
+    .forEach(el => {
+      el.classList.remove("selected");
+    });
+
+}
+
+function enableDrop(element, index) {
+
+  element.addEventListener("dragover", event => {
+
+    event.preventDefault();
+
+    if (!busy) {
+      element.classList.add("drag-over");
+    }
+
+  });
+
+  element.addEventListener("dragleave", event => {
+
+    if (!element.contains(event.relatedTarget)) {
+      element.classList.remove("drag-over");
+    }
+
+  });
+
+  element.addEventListener("drop", event => {
+
+    event.preventDefault();
+
+    element.classList.remove("drag-over");
+
+    if (busy) return;
+
+    const files = Array.from(
+      event.dataTransfer.files
+    );
+
+    if (!files.length) return;
+
+    if (slots[index]) {
+
+      if (!confirm("Replace this photo?")) {
+        return;
+      }
+
+    }
+
+    insertFiles(files, index);
+
+  });
+
+}
+
+function enableDrag(element, index) {
+
+  let dragging = false;
+  let startX;
+  let startY;
+  let originalX;
+  let originalY;
+
+  element.addEventListener("pointerdown", event => {
+
+    if (busy || event.button !== 0) return;
+
+    selectPhoto(index);
+
+    dragging = true;
+
+    startX = event.clientX;
+    startY = event.clientY;
+
+    originalX = slots[index].x;
+    originalY = slots[index].y;
+
+    element.setPointerCapture(event.pointerId);
+
+    event.preventDefault();
+
+  });
+
+  element.addEventListener("pointermove", event => {
+
+    if (!dragging || busy) return;
+
+    const size =
+      element.getBoundingClientRect().width;
+
+    slots[index].x =
+      originalX + (event.clientX - startX) / size;
+
+    slots[index].y =
+      originalY + (event.clientY - startY) / size;
+
+    updateImage(index);
+
+  });
+
+  element.addEventListener("pointerup", () => {
+    dragging = false;
+  });
+
+  element.addEventListener("pointercancel", () => {
+    dragging = false;
+  });
+
+  element.addEventListener("lostpointercapture", () => {
+    dragging = false;
+  });
+
+}
+
+function render() {
+
+  workspace.innerHTML = "";
+
+  const pages = slots.length / 12;
+
+  const total = slots.filter(Boolean).length;
+
+  document.getElementById("count").textContent =
+    total + " magnet(s) • " + pages + " sheet(s)";
+
+  for (let page = 0; page < pages; page++) {
+
+    const pageLabel = document.createElement("div");
+
+    pageLabel.className = "page-label";
+
+    pageLabel.textContent = "Sheet " + (page + 1);
+
+    workspace.appendChild(pageLabel);
+
+    const sheet = document.createElement("div");
+
+    sheet.className = "sheet";
+
+    const pagePhotos = slots.slice(
+      page * 12,
+      page * 12 + 12
+    );
+
+    if (!pagePhotos.some(Boolean)) {
+      sheet.classList.add("no-photos");
+    }
+
+    for (let slot = 0; slot < 12; slot++) {
+
+      const index = page * 12 + slot;
+
+      const magnet = document.createElement("div");
+
+      magnet.className = "magnet";
+      magnet.id = "magnet-" + index;
+
+      const number = document.createElement("span");
+
+      number.className = "slot-number";
+      number.textContent = index + 1;
+
+      magnet.appendChild(number);
+
+      enableDrop(magnet, index);
+
+      if (slots[index]) {
+
+        const photoBox = document.createElement("div");
+
+        photoBox.className = "photo";
+
+        const img = document.createElement("img");
+
+        img.src = slots[index].src;
+        img.id = "image-" + index;
+        img.draggable = false;
+
+        photoBox.appendChild(img);
+
+        magnet.appendChild(photoBox);
+
+        magnet.addEventListener("click", () => {
+          selectPhoto(index);
+        });
+
+        enableDrag(photoBox, index);
+
+      } else {
+
+        magnet.classList.add("empty");
+
+        const placeholder = document.createElement("div");
+
+        placeholder.className = "placeholder";
+
+        placeholder.innerHTML = `
+          <span class="plus">+</span>
+          <strong>Add Photo</strong>
+          <small>Click or drag & drop</small>
+        `;
+
+        magnet.appendChild(placeholder);
+
+        magnet.addEventListener("click", () => {
+          openSlot(index);
+        });
+
+      }
+
+      sheet.appendChild(magnet);
+
+    }
+
+    workspace.appendChild(sheet);
+
+  }
+
+  slots.forEach((photo, index) => {
+
+    if (photo) updateImage(index);
+
+  });
+
+  const printableSheets = workspace.querySelectorAll(
+    ".sheet:not(.no-photos)"
+  );
+
+  if (printableSheets.length) {
+
+    printableSheets[
+      printableSheets.length - 1
+    ].classList.add("last-print");
+
+  }
+
+  if (selected >= 0 && slots[selected]) {
+
+    const magnet = document.getElementById(
+      "magnet-" + selected
+    );
+
+    if (magnet) {
+      magnet.classList.add("selected");
+    }
+
+    editor.hidden = false;
+
+    zoom.value = slots[selected].zoom;
+
+    document.getElementById("selectedLabel")
+      .textContent = "Editing Magnet " + (selected + 1);
+
+  } else {
+
+    deselectPhoto();
+
+  }
+
+}
+
+zoom.addEventListener("input", function () {
+
+  if (selected < 0 || busy) return;
+
+  slots[selected].zoom = Number(this.value);
+
+  updateImage(selected);
+
+});
+
+function resetPhoto() {
+
+  if (selected < 0 || busy) return;
+
+  slots[selected].zoom = 1;
+  slots[selected].x = 0;
+  slots[selected].y = 0;
+
+  zoom.value = 1;
+
+  updateImage(selected);
+
+}
+
+function duplicatePhoto() {
+
+  if (selected < 0 || busy) return;
+
+  const index = firstEmptySlot();
+
+  slots[index] = { ...slots[selected] };
+
+  selected = index;
+
+  render();
+
+}
+
+function removePhoto() {
+
+  if (selected < 0 || busy) return;
+
+  const removed = slots[selected];
+
+  slots[selected] = null;
+
+  releasePhoto(removed);
+
+  selected = -1;
+
+  render();
+
+}
+
+function clearAll() {
+
+  if (busy) return;
+
+  if (!confirm("Remove all photos and reset the studio?")) {
+    return;
+  }
+
+  const urls = new Set(
+    slots.filter(Boolean).map(photo => photo.src)
+  );
+
+  urls.forEach(url => {
+    URL.revokeObjectURL(url);
+  });
+
+  slots = Array(12).fill(null);
+
+  selected = -1;
+
+  render();
+
+}
+
+async function printSheets() {
+
+  if (busy) return;
+
+  if (!slots.some(Boolean)) {
+
+    alert("Please add at least one photo first.");
+
+    return;
+
+  }
+
+  setBusy(true);
+
+  try {
+
+    await Promise.all(
+      Array.from(workspace.querySelectorAll("img"))
+        .map(img => img.decode())
+    );
+
+    window.print();
+
+  } catch (error) {
+
+    alert(
+      "A photo could not be prepared for printing. " +
+      "Please replace it and try again."
+    );
+
+  } finally {
+
+    setBusy(false);
+
+  }
+
+}
+
+render();
+
+</script>
+
+</body>
+</html>
