@@ -114,8 +114,8 @@ button:disabled {
   margin: 0 auto 30px;
   background: white;
   display: grid;
-  grid-template-columns: repeat(2, 2.5in);
-  grid-template-rows: repeat(3, 2.5in);
+  grid-template-columns: repeat(2, 2.375in);
+  grid-template-rows: repeat(3, 2.375in);
   gap: .5in;
   align-content: center;
   justify-content: center;
@@ -123,8 +123,8 @@ button:disabled {
 }
 
 .magnet {
-  width: 2.5in;
-  height: 2.5in;
+  width: 2.375in;
+  height: 2.375in;
   border: .5pt dashed #777;
   border-radius: .22in;
   position: relative;
@@ -351,7 +351,7 @@ input[type="range"] {
   <br>
   Click an existing photo to edit, replace or duplicate it.
   <br>
-  2 × 2-inch photos • 2.5-inch cutting guides • 6 magnets per sheet
+  2 × 2-inch photos • 2.375-inch cutting guides • 6 magnets per sheet
 </div>
 
 <div style="text-align:center"><a id="pdfLink" target="_blank" rel="noopener" hidden>Open generated PDF</a></div>
@@ -1053,7 +1053,7 @@ function makePDF(pages) {
   add("trailer\n<< /Size "+next+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");
   return new Blob(chunks,{type:"application/pdf"});
 }
-function roundedGuide(x,y,s=180,r=15.84) {
+function roundedGuide(x,y,s=171,r=15.84) {
   const k=r*0.55228475, X=x+s, Y=y+s;
   return `0.45 G 0.5 w [] 0 d ${x+r} ${y} m ${X-r} ${y} l ${X-r+k} ${y} ${X} ${y+r-k} ${X} ${y+r} c ${X} ${Y-r} l ${X} ${Y-r+k} ${X-r+k} ${Y} ${X-r} ${Y} c ${x+r} ${Y} l ${x+r-k} ${Y} ${x} ${Y-r+k} ${x} ${Y-r} c ${x} ${y+r} l ${x} ${y+r-k} ${x+r-k} ${y} ${x+r} ${y} c h S`;
 }
@@ -1076,16 +1076,16 @@ async function printSheets(calibration=false) {
   try {
     const pages=[];
     if(calibration) {
-      pages.push({images:[],commands:[roundedGuide(36,576),"0 G 0.5 w [3 3] 0 d 54 594 144 144 re S","[] 0 d 36 480 72 72 re S"]});
+      pages.push({images:[],commands:[roundedGuide(36,576),"0 G 0.5 w [3 3] 0 d 49.5 589.5 144 144 re S","[] 0 d 36 480 72 72 re S"]});
     } else {
       for(let start=0;start<slots.length;start+=6) {
         const page={images:[],commands:[]};
         for(let i=0;i<6;i++) {
           const photo=slots[start+i]; if(!photo) continue;
-          const x=108+(i%2)*216, y=90+(2-Math.floor(i/2))*216;
+          const x=117+(i%2)*207, y=103.5+(2-Math.floor(i/2))*207;
           const bytes=await photoBytes(photo); const n=page.images.length;
           page.images.push({bytes});
-          page.commands.push(`q 144 0 0 144 ${x+18} ${y+18} cm /I${n} Do Q`,roundedGuide(x,y));
+          page.commands.push(`q 144 0 0 144 ${x+13.5} ${y+13.5} cm /I${n} Do Q`,roundedGuide(x,y));
         }
         if(page.images.length) pages.push(page);
       }
