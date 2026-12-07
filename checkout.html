@@ -448,6 +448,8 @@ footer {
 
             </div>
 
+            <p id="pickupNotice" class="paypal-handle" hidden>Local pickup / personal delivery arranged with Carmen. Your order will not be mailed.</p>
+            <div id="shippingFields">
             <h3>Shipping Address</h3>
 
             <div class="form-grid">
@@ -502,6 +504,7 @@ footer {
 
             </div>
 
+            </div>
             <h3>Order Notes</h3>
 
             <div class="field">
@@ -541,8 +544,7 @@ footer {
           </div>
 
           <p class="hint">
-            Complete your customer information and shipping address
-            before paying.
+            Complete your customer information and shipping address (unless using PICKUP) before paying.
           </p>
         </section>
 
@@ -588,7 +590,7 @@ footer {
             </div>
 
             <div class="total-row">
-              <span>Shipping</span>
+              <span id="shippingLabel">Shipping</span>
               <strong id="shipping">Enter shipping address</strong>
             </div>
 
@@ -626,6 +628,7 @@ footer {
     <p>Your PayPal payment has been confirmed.</p>
 
     <p>We're excited to create your tiny memories!</p>
+    <p id="pickupConfirmation" hidden>Your order is for local pickup or personal delivery with Carmen and will not be mailed.</p>
     <div id="blackFridayBonus" class="paypal-handle" hidden>
       <strong>Congratulations! You earned a FREE additional photo magnet!</strong>
       <p>Email your additional photo and PayPal order ID to <a href="mailto:tinymemoriesmagnetco@outlook.com">tinymemoriesmagnetco@outlook.com</a>. No additional shipping charge.</p>
@@ -658,6 +661,7 @@ let liveShippingQuote = null;
 let shippingQuoteRequest = 0;
 let shippingQuoteTimer = null;
 function calculateShipping(cart) {
+  if (appliedPromoCode === "PICKUP") return 0;
   // Never show a flat-rate estimate. Shippo quotes all eligible products.
   // Save the Date orders require a custom packaging quote.
   if (cart.some(item => String(item.sku || "").trim().toUpperCase() === "SAVE-DATE-SET")) return null;
@@ -708,6 +712,9 @@ async function updatePromo() {
   promoPending = false;
   if (!code) {
     feedback.textContent = "Enter a promo code to see savings.";
+  } else if (code === "PICKUP") {
+    appliedPromoCode = code;
+    feedback.textContent = "PICKUP applied! Only use this code if you have arranged pickup or personal delivery with Carmen. Your order will not be mailed.";
   } else if (code === "BLACKFRIDAY") {
     promoPending = true;
     feedback.textContent = "Checking Black Friday eligibility...";
@@ -744,7 +751,15 @@ async function updatePromo() {
       }
     } catch (error) { feedback.textContent = error.message; }
   }
-  renderOrder();
+  syncPickup();
+  refreshLiveShipping();
+}
+
+function syncPickup() {
+  const pickup = appliedPromoCode === "PICKUP";
+  document.getElementById("shippingFields").hidden = pickup;
+  document.getElementById("pickupNotice").hidden = !pickup;
+  for (const id of ["address", "city", "state", "zip", "country"]) document.getElementById(id).required = !pickup;
 }
 
 function money(value) {
@@ -1249,8 +1264,9 @@ function renderOrder() {
     document.getElementById("subtotal").textContent =
       money(totals.subtotal);
 
+    document.getElementById("shippingLabel").textContent = appliedPromoCode === "PICKUP" ? "Local pickup / delivery" : "Shipping";
     document.getElementById("shipping").textContent =
-      (calculateShipping(cart) === null ?
+      appliedPromoCode === "PICKUP" ? "FREE" : (calculateShipping(cart) === null ?
         (cart.some(item => String(item.sku || "").trim().toUpperCase() === "SAVE-DATE-SET") ? "Contact us for a shipping quote" : "Enter shipping address") : money(calculateShipping(cart)));
 
     if (appliedPromoCode === "TINY10" && totals.customPhotoTotal < 20) {
@@ -1288,6 +1304,7 @@ function getCustomerInformation() {
 }
 
 function getShippingInformation() {
+  if (appliedPromoCode === "PICKUP") return {};
   return {
     address: document.getElementById("address").value.trim(),
     address2: document.getElementById("address2").value.trim(),
@@ -1321,6 +1338,7 @@ async function refreshLiveShipping() {
   const shipping = getShippingInformation();
   liveShippingQuote = null;
   renderOrder();
+  if (appliedPromoCode === "PICKUP") return;
   if (!cart.length || cart.some(item => String(item.sku || "").trim().toUpperCase() === "SAVE-DATE-SET")) return;
   if (!shipping.address || !shipping.city || !shipping.state || !shipping.zip) return;
   try {
@@ -1346,7 +1364,7 @@ async function refreshLiveShipping() {
 async function createPaypalOrder() {
   if (promoPending) throw Error("Please wait for promo validation.");
   const enteredCode = document.getElementById("promoCode").value.trim().toUpperCase();
-  if (enteredCode === "BLACKFRIDAY" && appliedPromoCode !== enteredCode) throw Error("Please apply BLACKFRIDAY successfully or clear the code before paying.");
+  if (["BLACKFRIDAY", "PICKUP"].includes(enteredCode) && appliedPromoCode !== enteredCode) throw Error("Please apply your promo code successfully or clear it before paying.");
   if (!validateForm()) {
     throw Error("Please complete your checkout information.");
   }
@@ -1358,6 +1376,7 @@ async function createPaypalOrder() {
   }
 
   cartPricing(cart);
+  if (appliedPromoCode !== "PICKUP") {
   if (cart.some(item => String(item.sku || "").trim().toUpperCase() === "SAVE-DATE-SET")) {
     throw Error("Save the Date shipping requires a custom quote. Please contact Tiny Memories Magnet Co. before checkout.");
   }
@@ -1371,6 +1390,7 @@ async function createPaypalOrder() {
     throw Error(quoteData.error || "A valid live shipping quote is unavailable. Please try again.");
   }
   liveShippingQuote = Number(quoteData.shippingTotal);
+  }
   renderOrder();
 
   const response = await fetch("/api/orders", {
@@ -1423,6 +1443,7 @@ async function capturePaypalOrder(orderID) {
 }
 
 function finishSuccessfulOrder(orderID, result) {
+  document.getElementById("pickupConfirmation").hidden = appliedPromoCode !== "PICKUP";
   document.getElementById("blackFridayBonus").hidden = result?.blackFridayBonus !== true;
   const record = {
     orderID,
@@ -1695,7 +1716,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (appliedPromoCode || verifiedPromoAmount) {
         appliedPromoCode = "";
         document.getElementById("promoFeedback").textContent = "Click Apply to check your updated code.";
-        renderOrder();
+        syncPickup();
+        refreshLiveShipping();
       }
     });
     document.getElementById("promoCode").addEventListener("keydown", event => {
