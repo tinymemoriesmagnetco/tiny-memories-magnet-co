@@ -1,11 +1,12 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
-export default {
+// worker.js
+var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
-
-    // PRIVATE MAGNET PRINT STUDIO
     if (/^\/magnet-print-studio/i.test(path)) {
       const headers = {
         "Cache-Control": "private, no-store",
@@ -20,7 +21,9 @@ export default {
         const expected = new TextEncoder().encode("Basic " + btoa("studio:" + env.MAGNET_STUDIO_PASSWORD));
         const supplied = new TextEncoder().encode(authorization);
         authorized = supplied.length === expected.length && crypto.subtle.timingSafeEqual(supplied, expected);
-      } catch { authorized = false; }
+      } catch {
+        authorized = false;
+      }
       if (!authorized) {
         return new Response("Magnet Print Studio is private.", {
           status: 401,
@@ -32,14 +35,12 @@ export default {
       for (const [key, value] of Object.entries(headers)) responseHeaders.set(key, value);
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers: responseHeaders });
     }
-
     if (path === "/api/health" && method === "GET") {
       return json({
         ok: true,
         environment: env.PAYPAL_ENV || "sandbox"
       });
     }
-
     if (path === "/api/paypal-config" && method === "GET") {
       if (!env.PAYPAL_CLIENT_ID) {
         return json(
@@ -47,77 +48,53 @@ export default {
           500
         );
       }
-
       return json({
         clientId: env.PAYPAL_CLIENT_ID,
         environment: env.PAYPAL_ENV || "sandbox"
       });
     }
-
-    // EMAIL MARKETING
     if (path === "/api/subscribe" && method === "POST") {
       return subscribeToEmails(request, env);
     }
-
     if (path === "/api/unsubscribe" && method === "GET") {
       return unsubscribeFromEmails(request, env);
     }
-
-    // WEBSITE TRACKING
     if (path === "/api/track-view" && method === "POST") {
       return trackPageView(request, env);
     }
-
-    // DISCOUNT VALIDATION
-    if (
-      path === "/api/discount/validate" &&
-      method === "POST"
-    ) {
+    if (path === "/api/discount/validate" && method === "POST") {
       return validateDiscount(request, env);
     }
-
     if (path === "/api/save-date-request" && method === "POST") {
       return submitSaveDateRequest(request, env);
     }
-
-    // LIVE SHIPPING QUOTE
     if (path === "/api/shipping/quote" && method === "POST") {
       return shippingQuoteEndpoint(request, env);
     }
-
-    // PAYPAL
     if (path === "/api/orders" && method === "POST") {
       return createOrder(request, env);
     }
-
     const captureMatch = path.match(
       /^\/api\/orders\/([^/]+)\/capture$/
     );
-
     if (captureMatch && method === "POST") {
       return captureOrder(
         decodeURIComponent(captureMatch[1]),
         env
       );
     }
-
-    // ADMIN
     if (path === "/api/admin/orders" && method === "GET") {
       return getAdminOrders(request, env);
     }
-
     if (path === "/api/admin/subscribers" && method === "GET") {
       return getAdminSubscribers(request, env);
     }
-
     if (path === "/api/admin/stats" && method === "GET") {
       return getAdminStats(request, env);
     }
-
     const fulfillmentMatch = path.match(
       /^\/api\/admin\/orders\/([^/]+)\/(ship|archive|restore)$/
     );
-
     if (fulfillmentMatch && method === "POST") {
       return updateFulfillment(
         request,
@@ -126,15 +103,11 @@ export default {
         fulfillmentMatch[2]
       );
     }
-
     const manualMatch = path.match(/^\/api\/admin\/orders\/([^/]+)\/(manual-paid|duplicate)$/);
     if (manualMatch && method === "POST") return manualOrderAction(request, env, decodeURIComponent(manualMatch[1]), manualMatch[2]);
-
-    // ADMIN: delete an unpaid, unapproved order only after checking PayPal.
     const deleteOrderMatch = path.match(
       /^\/api\/admin\/orders\/([^/]+)\/delete$/
     );
-
     if (deleteOrderMatch && method === "POST") {
       return deleteUnpaidOrder(
         request,
@@ -142,8 +115,6 @@ export default {
         decodeURIComponent(deleteOrderMatch[1])
       );
     }
-
-    // VENDOR MARKET: separate from PayPal and shipping checkout.
     if (path === "/api/vendor-orders" && method === "POST") return submitVendorOrder(request, env);
     if (path === "/api/admin/vendor-orders" && method === "GET") return listVendorOrders(request, env);
     if (path === "/api/admin/vendor-orders/archive" && method === "POST") return archiveVendorOrders(request, env);
@@ -154,22 +125,15 @@ export default {
     if (vendorPhoto && method === "GET") return getVendorPhoto(request, env, vendorPhoto[1], Number(vendorPhoto[2]));
     const vendorStatus = path.match(/^\/api\/admin\/vendor-orders\/([^/]+)\/status$/);
     if (vendorStatus && method === "POST") return setVendorStatus(request, env, vendorStatus[1]);
-
     if (path.startsWith("/api/")) {
       return json({ error: "API endpoint not found." }, 404);
     }
-
     return env.ASSETS.fetch(request);
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(cleanupOldVendorPhotos(env));
   }
 };
-
-// ============================================
-// RESPONSE HELPERS
-// ============================================
-
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -179,75 +143,60 @@ function json(data, status = 200) {
     }
   });
 }
-
+__name(json, "json");
 function validQuantity(value, max = 500) {
   const number = Number(value);
-
-  return Number.isSafeInteger(number) &&
-    number >= 1 &&
-    number <= max
-      ? number
-      : null;
+  return Number.isSafeInteger(number) && number >= 1 && number <= max ? number : null;
 }
-
-// ============================================
-// PRODUCT PRICING
-// ============================================
-
+__name(validQuantity, "validQuantity");
 function calculateMerchandiseTotal(quantity) {
   quantity = Number(quantity) || 0;
-
   if (quantity <= 0) return 0;
-
   let total = 0;
-
   const bundlesOf9 = Math.floor(quantity / 9);
   quantity %= 9;
-
   total += bundlesOf9 * 24;
-
   if (quantity >= 6) {
     total += 18;
     quantity -= 6;
   }
-
   if (quantity >= 3) {
     total += 9;
     quantity -= 3;
   }
-
   total += quantity * 3;
-
   return Number(total.toFixed(2));
 }
-
+__name(calculateMerchandiseTotal, "calculateMerchandiseTotal");
 function blackFridayIsActive(env) {
-  const start = Date.parse(String(env.BLACK_FRIDAY_START || '').trim());
-  const end = Date.parse(String(env.BLACK_FRIDAY_END || '').trim());
-  return String(env.BLACK_FRIDAY_ENABLED || '').trim().toLowerCase() === 'true' &&
-    Date.now() >= start && Date.now() < end;
+  const start = Date.parse(String(env.BLACK_FRIDAY_START || "").trim());
+  const end = Date.parse(String(env.BLACK_FRIDAY_END || "").trim());
+  return String(env.BLACK_FRIDAY_ENABLED || "").trim().toLowerCase() === "true" && Date.now() >= start && Date.now() < end;
 }
+__name(blackFridayIsActive, "blackFridayIsActive");
 function blackFridayCode(env) {
-  return String(env.BLACK_FRIDAY_CODE || '').trim().toUpperCase();
+  return String(env.BLACK_FRIDAY_CODE || "").trim().toUpperCase();
 }
+__name(blackFridayCode, "blackFridayCode");
 function blackFridayQuantity(items) {
-  return items.reduce((n, i) => n + (i.type === 'custom' && i.sku === 'CUSTOM-PHOTO' ? i.quantity : 0), 0);
+  return items.reduce((n, i) => n + (i.type === "custom" && i.sku === "CUSTOM-PHOTO" ? i.quantity : 0), 0);
 }
+__name(blackFridayQuantity, "blackFridayQuantity");
 function blackFridayBundleTotal(n) {
   const prices = [0];
   for (let i = 1; i <= n; i++) {
-    prices[i] = Math.min(...[[1,3],[6,16],[9,21],[12,28],[18,40]]
-      .filter(([q]) => q <= i).map(([q,p]) => prices[i-q]+p));
+    prices[i] = Math.min(...[[1, 3], [6, 16], [9, 21], [12, 28], [18, 40]].filter(([q]) => q <= i).map(([q, p]) => prices[i - q] + p));
   }
   return prices[n];
 }
+__name(blackFridayBundleTotal, "blackFridayBundleTotal");
 function calculateBlackFridayDiscount(env, priced) {
-  if (!blackFridayIsActive(env)) throw new Error('The Black Friday promotion is not currently active.');
+  if (!blackFridayIsActive(env)) throw new Error("The Black Friday promotion is not currently active.");
   const n = blackFridayQuantity(priced.cleanItems);
-  if (n < 6) throw new Error('Add at least 6 Custom Photo Magnets to use BLACKFRIDAY.');
+  if (n < 6) throw new Error("Add at least 6 Custom Photo Magnets to use BLACKFRIDAY.");
   return Math.max(0, priced.customPhotoTotal - blackFridayBundleTotal(n));
 }
-// Award only after payment. A single atomic insert enforces the ten-slot limit.
+__name(calculateBlackFridayDiscount, "calculateBlackFridayDiscount");
 async function awardBlackFriday(env, orderID) {
   await env.DB.prepare(`
     INSERT OR IGNORE INTO black_friday_rewards
@@ -265,55 +214,38 @@ async function awardBlackFriday(env, orderID) {
       AND NOT EXISTS (SELECT 1 FROM black_friday_rewards r WHERE r.slot = slots.slot)
     ORDER BY slots.slot LIMIT 1
   `).bind(orderID).run();
-  return !!(await env.DB.prepare('SELECT slot FROM black_friday_rewards WHERE paypal_order_id = ?').bind(orderID).first());
+  return !!await env.DB.prepare("SELECT slot FROM black_friday_rewards WHERE paypal_order_id = ?").bind(orderID).first();
 }
-
+__name(awardBlackFriday, "awardBlackFriday");
 function priceCart(items) {
   let handmadeQuantity = 0;
   let customPhotoTotal = 0;
   let specialtyTotal = 0;
   let saveDateTotal = 0;
   let totalQuantity = 0;
-
   const cleanItems = [];
-
   for (const item of items) {
     if (!item || typeof item !== "object") {
       throw new Error("Invalid cart item.");
     }
-
     const quantity = validQuantity(item.quantity);
-
     if (!quantity) {
       throw new Error("Invalid item quantity.");
     }
-
-    const sku = String(item.sku || "")
-      .trim()
-      .toUpperCase();
-
-    const type = String(item.type || "handmade")
-      .toLowerCase();
-
+    const sku = String(item.sku || "").trim().toUpperCase();
+    const type = String(item.type || "handmade").toLowerCase();
     const clean = {
       id: String(item.id || "").slice(0, 150),
       type,
       sku,
       name: String(item.name || "Magnet").slice(0, 200),
       quantity,
-      instructions: String(item.instructions || "")
-        .slice(0, 3000),
-      customerName: String(item.customerName || "")
-        .slice(0, 200),
-      customerEmail: String(item.customerEmail || "")
-        .slice(0, 200),
-      customerPhone: String(item.customerPhone || "")
-        .slice(0, 100),
-      photos: Array.isArray(item.photos)
-        ? item.photos
-        : []
+      instructions: String(item.instructions || "").slice(0, 3e3),
+      customerName: String(item.customerName || "").slice(0, 200),
+      customerEmail: String(item.customerEmail || "").slice(0, 200),
+      customerPhone: String(item.customerPhone || "").slice(0, 100),
+      photos: Array.isArray(item.photos) ? item.photos : []
     };
-
     if (sku === "SAVE-DATE-SET") {
       const tiers = {
         50: 125,
@@ -322,40 +254,29 @@ function priceCart(items) {
         150: 270,
         200: 320
       };
-
       if (!Object.prototype.hasOwnProperty.call(tiers, quantity)) {
         throw new Error("Choose an available Save the Date quantity.");
       }
-
       const details = item.saveDateDetails || {};
       const names = String(details.names || "").trim().slice(0, 200);
       const date = String(details.date || "").trim().slice(0, 100);
       const colors = String(details.colors || "").trim().slice(0, 500);
       const design = String(details.design || "").trim().slice(0, 100);
-      const ideas = String(details.ideas || "").trim().slice(0, 2000);
-      const wording = String(details.wording || "").trim().slice(0, 1000);
-
+      const ideas = String(details.ideas || "").trim().slice(0, 2e3);
+      const wording = String(details.wording || "").trim().slice(0, 1e3);
       if (!names || !date || !design) {
         throw new Error("Save the Date details are incomplete.");
       }
-
       if (details.envelopes !== "no") {
         throw new Error("Envelope quotes must be requested before paying.");
       }
-
-      if (
-        !Array.isArray(item.photos) ||
-        item.photos.length !== 1 ||
-        !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
-          String(item.photos[0]?.dataUrl || "")
-        ) ||
-        String(item.photos[0].dataUrl).length > 450000
-      ) {
+      if (!Array.isArray(item.photos) || item.photos.length !== 1 || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
+        String(item.photos[0]?.dataUrl || "")
+      ) || String(item.photos[0].dataUrl).length > 45e4) {
         throw new Error(
           "Please upload a valid Save the Date photo under 330 KB compressed."
         );
       }
-
       clean.type = "save-date";
       clean.saveDateDetails = {
         names,
@@ -366,88 +287,50 @@ function priceCart(items) {
         wording,
         envelopes: "no"
       };
-
       clean.photos = [{
         name: "save-the-date-photo.jpg",
         dataUrl: item.photos[0].dataUrl
       }];
-
       clean.lineTotal = tiers[quantity];
       saveDateTotal += clean.lineTotal;
-
     } else if (sku === "SPECIAL-WESTERN") {
-
       clean.type = "specialty";
       clean.lineTotal = quantity * 20;
       specialtyTotal += clean.lineTotal;
-
     } else if (sku === "SPECIAL-ALPHABET") {
       clean.type = "specialty";
       clean.lineTotal = quantity * 120;
       specialtyTotal += clean.lineTotal;
-
     } else if (sku === "SPECIAL-CUSTOM-NAME") {
       const magnetCount = validQuantity(item.magnetCount, 9);
-
       if (![1, 3, 6, 9].includes(magnetCount)) {
         throw new Error("Invalid personalized magnet bundle size.");
       }
-
       clean.type = "specialty";
       clean.magnetCount = magnetCount;
-
       clean.customName = String(
-        item.customName ||
-        item.personalizedName ||
-        item.nameText ||
-        ""
+        item.customName || item.personalizedName || item.nameText || ""
       ).slice(0, 200);
-
       clean.color = String(
-        item.color ||
-        item.selectedColor ||
-        ""
+        item.color || item.selectedColor || ""
       ).slice(0, 100);
-
-      clean.lineTotal =
-        quantity * calculateMerchandiseTotal(magnetCount);
-
+      clean.lineTotal = quantity * calculateMerchandiseTotal(magnetCount);
       specialtyTotal += clean.lineTotal;
-
-    } else if (
-      type === "custom" &&
-      sku === "CUSTOM-PHOTO"
-    ) {
-      clean.lineTotal =
-        calculateMerchandiseTotal(quantity);
-
+    } else if (type === "custom" && sku === "CUSTOM-PHOTO") {
+      clean.lineTotal = calculateMerchandiseTotal(quantity);
       customPhotoTotal += clean.lineTotal;
-
-    } else if (
-      (type === "handmade" ||
-       type === "seasonal" ||
-       sku.startsWith("SEA-")) &&
-      /^(?:MAG|SEA)-[A-Z0-9-]+$/.test(sku)
-    ) {
+    } else if ((type === "handmade" || type === "seasonal" || sku.startsWith("SEA-")) && /^(?:MAG|SEA)-[A-Z0-9-]+$/.test(sku)) {
       handmadeQuantity += quantity;
       clean.lineTotal = quantity * 3;
-
     } else {
       throw new Error(
         "Unrecognized product in cart: " + sku
       );
     }
-
     totalQuantity += quantity;
     cleanItems.push(clean);
   }
-
-  const merchandiseTotal =
-    calculateMerchandiseTotal(handmadeQuantity) +
-    customPhotoTotal +
-    specialtyTotal +
-    saveDateTotal;
-
+  const merchandiseTotal = calculateMerchandiseTotal(handmadeQuantity) + customPhotoTotal + specialtyTotal + saveDateTotal;
   return {
     cleanItems,
     totalQuantity,
@@ -455,34 +338,17 @@ function priceCart(items) {
     customPhotoTotal: Number(customPhotoTotal.toFixed(2))
   };
 }
-
-// ============================================
-// SHIPPO LIVE SHIPPING
-// ============================================
-
-// Save the Date shipping requires a custom quote.
-// No automatic $5 fallback.
-function calculateShipping(items) {
-  return null;
-}
-
+__name(priceCart, "priceCart");
 function shippingParcelList(items) {
   const parcels = [];
   let looseMagnets = 0;
-
   function addBox(magnetCount) {
-    if (
-      !Number.isSafeInteger(magnetCount) ||
-      magnetCount < 1 ||
-      magnetCount > 18
-    ) {
+    if (!Number.isSafeInteger(magnetCount) || magnetCount < 1 || magnetCount > 18) {
       throw new Error("Invalid magnet count for shipping box.");
     }
-
     const weight = Number(
       (1.1 + 0.6 * magnetCount).toFixed(2)
     );
-
     parcels.push({
       length: "4",
       width: "4",
@@ -492,92 +358,64 @@ function shippingParcelList(items) {
       mass_unit: "oz"
     });
   }
-
+  __name(addBox, "addBox");
   for (const item of items) {
-    const sku = String(item.sku || "")
-      .trim()
-      .toUpperCase();
-
+    const sku = String(item.sku || "").trim().toUpperCase();
     const qty = validQuantity(item.quantity);
-
     if (!qty) {
       throw new Error("Invalid item quantity for shipping.");
     }
-
     if (sku === "SAVE-DATE-SET") {
       throw new Error(
         "Save the Date orders require a custom shipping quote. Please contact the shop before paying."
       );
     }
-
     if (sku === "SPECIAL-WESTERN") {
       for (let i = 0; i < qty; i++) {
         addBox(6);
       }
-
     } else if (sku === "SPECIAL-ALPHABET") {
-      // 52 magnets packed in 3 estimated boxes.
       for (let i = 0; i < qty; i++) {
         addBox(18);
         addBox(17);
         addBox(17);
       }
-
     } else if (sku === "SPECIAL-CUSTOM-NAME") {
       const count = validQuantity(item.magnetCount, 9);
-
       if (![1, 3, 6, 9].includes(count)) {
         throw new Error("Invalid custom name magnet count.");
       }
-
       looseMagnets += qty * count;
-
-    } else if (
-      sku === "CUSTOM-PHOTO" ||
-      /^(?:MAG|SEA)-[A-Z0-9-]+$/.test(sku)
-    ) {
+    } else if (sku === "CUSTOM-PHOTO" || /^(?:MAG|SEA)-[A-Z0-9-]+$/.test(sku)) {
       looseMagnets += qty;
-
     } else {
       throw new Error(
         "Unrecognized product for shipping: " + sku
       );
     }
   }
-
   if (looseMagnets > 500 || parcels.length > 500) {
     throw new Error(
       "This order is too large for automatic shipping. Please contact the shop."
     );
   }
-
   while (looseMagnets > 0) {
     const count = Math.min(9, looseMagnets);
     addBox(count);
     looseMagnets -= count;
   }
-
   if (!parcels.length || parcels.length > 500) {
     throw new Error("Invalid shipping parcels.");
   }
-
   return parcels;
 }
-
+__name(shippingParcelList, "shippingParcelList");
 async function shippingCalculation(items, shipping, env) {
-  if (
-    !env.SHIPPO_API_TOKEN ||
-    !env.SHIP_FROM_STREET1 ||
-    !env.SHIP_FROM_CITY ||
-    !env.SHIP_FROM_STATE ||
-    !env.SHIP_FROM_ZIP ||
-    !env.SHIP_FROM_COUNTRY
-  ) {
+  if (!env.SHIPPO_API_TOKEN || !env.SHIP_FROM_STREET1 || !env.SHIP_FROM_CITY || !env.SHIP_FROM_STATE || !env.SHIP_FROM_ZIP || !env.SHIP_FROM_COUNTRY) {
     throw new Error(
       "Live shipping is not configured. Please contact the shop."
     );
   }
-
   const dest = {
     name: "Customer",
     street1: String(shipping?.address || "").trim(),
@@ -585,23 +423,13 @@ async function shippingCalculation(items, shipping, env) {
     city: String(shipping?.city || "").trim(),
     state: String(shipping?.state || "").trim(),
     zip: String(shipping?.zip || "").trim(),
-    country: String(shipping?.country || "US")
-      .trim()
-      .toUpperCase()
+    country: String(shipping?.country || "US").trim().toUpperCase()
   };
-
-  if (
-    !dest.street1 ||
-    !dest.city ||
-    !dest.state ||
-    !dest.zip ||
-    !/^[A-Z]{2}$/.test(dest.country)
-  ) {
+  if (!dest.street1 || !dest.city || !dest.state || !dest.zip || !/^[A-Z]{2}$/.test(dest.country)) {
     throw new Error(
       "Enter your complete shipping address to calculate shipping."
     );
   }
-
   const origin = {
     name: "Tiny Memories Magnet Co.",
     street1: String(env.SHIP_FROM_STREET1),
@@ -610,7 +438,6 @@ async function shippingCalculation(items, shipping, env) {
     zip: String(env.SHIP_FROM_ZIP),
     country: String(env.SHIP_FROM_COUNTRY)
   };
-
   const response = await fetch(
     "https://api.goshippo.com/shipments/",
     {
@@ -627,46 +454,28 @@ async function shippingCalculation(items, shipping, env) {
       })
     }
   );
-
   if (!response.ok) {
     console.error(
       "Shippo rate request failed",
       response.status
     );
-
     throw new Error(
       "Shipping rates are temporarily unavailable. Please try again."
     );
   }
-
   const data = await response.json();
-
-  const rates = (
-    Array.isArray(data.rates) ? data.rates : []
-  )
-    .filter(rate =>
-      rate.currency === "USD" &&
-      Number.isFinite(Number(rate.amount)) &&
-      Number(rate.amount) > 0 &&
-      (
-        !rate.attributes ||
-        !rate.attributes.includes("DEPRECATED")
-      ) &&
-      !rate.messages?.some(
-        message => message.code === "RATE_UNAVAILABLE"
-      )
+  const rates = (Array.isArray(data.rates) ? data.rates : []).filter(
+    (rate) => rate.currency === "USD" && Number.isFinite(Number(rate.amount)) && Number(rate.amount) > 0 && (!rate.attributes || !rate.attributes.includes("DEPRECATED")) && !rate.messages?.some(
+      (message) => message.code === "RATE_UNAVAILABLE"
     )
-    .sort(
-      (a, b) =>
-        Number(a.amount) - Number(b.amount)
-    );
-
+  ).sort(
+    (a, b) => Number(a.amount) - Number(b.amount)
+  );
   if (!rates.length) {
     throw new Error(
       "No shipping rates are available for this address. Please contact the shop."
     );
   }
-
   return {
     amount: Number(
       Number(rates[0].amount).toFixed(2)
@@ -676,62 +485,44 @@ async function shippingCalculation(items, shipping, env) {
     carrier: rates[0].provider || "Carrier"
   };
 }
-
+__name(shippingCalculation, "shippingCalculation");
 async function shippingQuoteEndpoint(request, env) {
   if (!isSameSiteRequest(request)) {
     return json({ error: "Invalid origin." }, 403);
   }
-
   try {
     const body = await request.json();
-
-    const items = Array.isArray(body.cart)
-      ? body.cart
-      : [];
-
+    const items = Array.isArray(body.cart) ? body.cart : [];
     if (!items.length || items.length > 100) {
       return json({ error: "Invalid cart." }, 400);
     }
-
     priceCart(items);
-
     const quote = await shippingCalculation(
       items,
       body.shipping || {},
       env
     );
-
     return json({
       shippingTotal: quote.amount,
       source: quote.source,
       service: quote.service || null,
       carrier: quote.carrier || null
     });
-
   } catch (error) {
     return json({
-      error: error.message ||
-        "Could not calculate shipping."
+      error: error.message || "Could not calculate shipping."
     }, 400);
   }
 }
-
-// ============================================
-// PAYPAL AUTHENTICATION
-// ============================================
-
+__name(shippingQuoteEndpoint, "shippingQuoteEndpoint");
 function getPayPalBaseUrl(env) {
   return ["live", "production"].includes(
     String(env.PAYPAL_ENV || "").trim().toLowerCase()
-  )
-    ? "https://api-m.paypal.com"
-    : "https://api-m.sandbox.paypal.com";
+  ) ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
 }
-
+__name(getPayPalBaseUrl, "getPayPalBaseUrl");
 async function getPayPalAccessToken(env) {
-  const credentials =
-    `${env.PAYPAL_CLIENT_ID}:${env.PAYPAL_CLIENT_SECRET}`;
-
+  const credentials = `${env.PAYPAL_CLIENT_ID}:${env.PAYPAL_CLIENT_SECRET}`;
   const response = await fetch(
     `${getPayPalBaseUrl(env)}/v1/oauth2/token`,
     {
@@ -743,124 +534,90 @@ async function getPayPalAccessToken(env) {
       body: "grant_type=client_credentials"
     }
   );
-
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-
     console.error("PayPal authentication error:", {
       status: response.status,
       error: errorData.error || "unknown",
       description: errorData.error_description || ""
     });
-
     throw new Error("PayPal authentication failed.");
   }
-
   const data = await response.json();
   return data.access_token;
 }
-
-// ============================================
-// CREATE PAYPAL ORDER
-// ============================================
-
+__name(getPayPalAccessToken, "getPayPalAccessToken");
 async function createOrder(request, env) {
   try {
-    if (
-      !env.PAYPAL_CLIENT_ID ||
-      !env.PAYPAL_CLIENT_SECRET
-    ) {
+    if (!env.PAYPAL_CLIENT_ID || !env.PAYPAL_CLIENT_SECRET) {
       return json(
         { error: "PayPal credentials are not configured." },
         500
       );
     }
-
     const body = await request.json();
-
-    const items = Array.isArray(body.cart)
-      ? body.cart
-      : Array.isArray(body.items)
-        ? body.items
-        : [];
-
+    const items = Array.isArray(body.cart) ? body.cart : Array.isArray(body.items) ? body.items : [];
     const customer = body.customer || {};
     const shipping = body.shipping || {};
     const orderNotes = body.orderNotes || "";
-
     if (items.length === 0) {
       return json({ error: "Your cart is empty." }, 400);
     }
-
     let priced;
-
     try {
       priced = priceCart(items);
     } catch (error) {
       return json({ error: error.message }, 400);
     }
-
     const {
       cleanItems,
       totalQuantity,
       merchandiseTotal,
       customPhotoTotal
     } = priced;
-
-    // Shipping is calculated server-side to match checkout.
-    const shippingTotal =
-      (await shippingCalculation(items, shipping, env)).amount;
-
-    // Apply TINY10 to eligible first-time customers.
     const requestedDiscountCode = String(
       body.discountCode || body.promoCode || ""
     ).trim().toUpperCase();
-
+    const pickup = requestedDiscountCode === "PICKUP";
+    const shippingTotal = pickup ? 0 : (await shippingCalculation(items, shipping, env)).amount;
     let discountCode = "";
     let discountAmount = 0;
-
-    if (requestedDiscountCode) {
+    if (pickup) {
+      discountCode = "PICKUP";
+    } else if (requestedDiscountCode) {
       if (requestedDiscountCode === "BLACKFRIDAY" && requestedDiscountCode === blackFridayCode(env)) {
         try {
           discountAmount = calculateBlackFridayDiscount(env, priced);
           discountCode = requestedDiscountCode;
-        } catch (error) { return json({ error: error.message }, 400); }
+        } catch (error) {
+          return json({ error: error.message }, 400);
+        }
       } else {
-      if (requestedDiscountCode !== "TINY10") {
-        return json(
-          { error: "Invalid discount code." },
-          400
-        );
-      }
-
-      try {
-        discountAmount = await calculateTiny10Discount(
-          env,
-          customer.email,
-          customPhotoTotal
-        );
-
-        discountCode = "TINY10";
-      } catch (error) {
-        return json(
-          { error: error.message },
-          400
-        );
+        if (requestedDiscountCode !== "TINY10") {
+          return json(
+            { error: "Invalid discount code." },
+            400
+          );
+        }
+        try {
+          discountAmount = await calculateTiny10Discount(
+            env,
+            customer.email,
+            customPhotoTotal
+          );
+          discountCode = "TINY10";
+        } catch (error) {
+          return json(
+            { error: error.message },
+            400
+          );
+        }
       }
     }
-
-    }
-
     const total = Number(
-      (
-        merchandiseTotal +
-        shippingTotal -
-        discountAmount
-      ).toFixed(2)
+      (merchandiseTotal + shippingTotal - discountAmount).toFixed(2)
     );
-
     const accessToken = await getPayPalAccessToken(env);
-
     const paypalResponse = await fetch(
       `${getPayPalBaseUrl(env)}/v2/checkout/orders`,
       {
@@ -871,6 +628,7 @@ async function createOrder(request, env) {
         },
         body: JSON.stringify({
           intent: "CAPTURE",
+          ...(pickup ? { application_context: { shipping_preference: "NO_SHIPPING" } } : {}),
           purchase_units: [
             {
               amount: {
@@ -885,14 +643,12 @@ async function createOrder(request, env) {
                     currency_code: "USD",
                     value: shippingTotal.toFixed(2)
                   },
-                  ...(discountAmount > 0
-                    ? {
-                        discount: {
-                          currency_code: "USD",
-                          value: discountAmount.toFixed(2)
-                        }
-                      }
-                    : {})
+                  ...discountAmount > 0 ? {
+                    discount: {
+                      currency_code: "USD",
+                      value: discountAmount.toFixed(2)
+                    }
+                  } : {}
                 }
               },
               description: "Tiny Memories Magnet Co. order"
@@ -901,22 +657,14 @@ async function createOrder(request, env) {
         })
       }
     );
-
     const paypalData = await paypalResponse.json();
-
     if (!paypalResponse.ok || !paypalData.id) {
       return json(
         { error: "PayPal could not create the order." },
         500
       );
     }
-
-    const orderId =
-      "order-" +
-      Date.now() +
-      "-" +
-      Math.random().toString(36).slice(2, 8);
-
+    const orderId = "order-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
     await env.DB.prepare(`
       INSERT INTO orders (
         id,
@@ -937,56 +685,49 @@ async function createOrder(request, env) {
         paid_at
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-      .bind(
-        orderId,
-        new Date().toISOString(),
-        "PENDING",
-        paypalData.id,
-        JSON.stringify({
-          firstName: customer.firstName || "",
-          lastName: customer.lastName || "",
-          email: customer.email || "",
-          phone: customer.phone || ""
-        }),
-        JSON.stringify({
-          address: shipping.address || "",
-          address2: shipping.address2 || "",
-          city: shipping.city || "",
-          state: shipping.state || "",
-          zip: shipping.zip || "",
-          country: shipping.country || ""
-        }),
-        String(orderNotes).slice(0, 3000),
-        JSON.stringify(cleanItems),
-        totalQuantity,
-        merchandiseTotal,
-        shippingTotal,
-        total,
-        discountCode || null,
-        discountAmount,
-        null,
-        null
-      )
-      .run();
-
+    `).bind(
+      orderId,
+      (/* @__PURE__ */ new Date()).toISOString(),
+      "PENDING",
+      paypalData.id,
+      JSON.stringify({
+        firstName: customer.firstName || "",
+        lastName: customer.lastName || "",
+        email: customer.email || "",
+        phone: customer.phone || ""
+      }),
+      JSON.stringify({
+        address: shipping.address || "",
+        address2: shipping.address2 || "",
+        city: shipping.city || "",
+        state: shipping.state || "",
+        zip: shipping.zip || "",
+        country: shipping.country || ""
+      }),
+      ((pickup ? "LOCAL PICKUP / PERSONAL DELIVERY - DO NOT SHIP\n" : "") + String(orderNotes)).slice(0, 3e3),
+      JSON.stringify(cleanItems),
+      totalQuantity,
+      merchandiseTotal,
+      shippingTotal,
+      total,
+      discountCode || null,
+      discountAmount,
+      null,
+      null
+    ).run();
     return json({
       id: paypalData.id,
       total
     });
-
   } catch (error) {
     console.error("Create order error:", error);
-
     return json(
       { error: "Unable to create PayPal order." },
       500
     );
   }
 }
-
- // A reservation may be released ONLY after PayPal confirms its order is VOIDED.
- // Unknown/network-error states stay reserved to avoid a second discounted capture.
+__name(createOrder, "createOrder");
 async function findActiveTiny10Claim(env, email) {
   const claim = await env.DB.prepare(`
     SELECT paypal_order_id, redeemed_at
@@ -995,30 +736,21 @@ async function findActiveTiny10Claim(env, email) {
       AND UPPER(TRIM(discount_code)) = 'TINY10'
     LIMIT 1
   `).bind(email).first();
-
   if (!claim) return null;
-
-  // Completed discounts must never be released, including legacy records.
   const owner = await env.DB.prepare(`
     SELECT status FROM orders
     WHERE paypal_order_id = ? LIMIT 1
   `).bind(claim.paypal_order_id).first();
-
   if (!owner || owner.status === "PAID") return claim;
-
-  // Only PayPal's explicit VOIDED state authorizes releasing a reservation.
   try {
     const token = await getPayPalAccessToken(env);
     const response = await fetch(
       `${getPayPalBaseUrl(env)}/v2/checkout/orders/${encodeURIComponent(claim.paypal_order_id)}`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
-
     if (!response.ok) return claim;
-
     const paypalOrder = await response.json();
     if (paypalOrder.status !== "VOIDED") return claim;
-
     await env.DB.prepare(`
       DELETE FROM discount_redemptions
       WHERE LOWER(TRIM(email)) = ?
@@ -1033,14 +765,12 @@ async function findActiveTiny10Claim(env, email) {
       claim.paypal_order_id,
       claim.paypal_order_id
     ).run();
-
     return await env.DB.prepare(`
       SELECT paypal_order_id FROM discount_redemptions
       WHERE LOWER(TRIM(email)) = ?
         AND UPPER(TRIM(discount_code)) = 'TINY10'
       LIMIT 1
     `).bind(email).first();
-
   } catch (error) {
     console.error(
       "TINY10 reservation reconciliation failed:",
@@ -1049,30 +779,24 @@ async function findActiveTiny10Claim(env, email) {
     return claim;
   }
 }
-
-// ============================================
-// CAPTURE PAYPAL PAYMENT
-// ============================================
-
+__name(findActiveTiny10Claim, "findActiveTiny10Claim");
 async function captureOrder(orderID, env) {
   const lock = await env.DB.prepare("INSERT OR IGNORE INTO order_payment_locks (paypal_order_id, kind) VALUES (?, 'capture')").bind(orderID).run();
-  if (lock.meta?.changes !== 1) return json({error: "This order is being processed or was closed. Contact the shop before paying again."}, 409);
-  try { return await captureOrderUnlocked(orderID, env); }
-  finally { await env.DB.prepare("DELETE FROM order_payment_locks WHERE paypal_order_id = ? AND kind = 'capture'").bind(orderID).run(); }
+  if (lock.meta?.changes !== 1) return json({ error: "This order is being processed or was closed. Contact the shop before paying again." }, 409);
+  try {
+    return await captureOrderUnlocked(orderID, env);
+  } finally {
+    await env.DB.prepare("DELETE FROM order_payment_locks WHERE paypal_order_id = ? AND kind = 'capture'").bind(orderID).run();
+  }
 }
-
+__name(captureOrder, "captureOrder");
 async function captureOrderUnlocked(orderID, env) {
   try {
-    if (
-      !env.DB ||
-      !env.PAYPAL_CLIENT_ID ||
-      !env.PAYPAL_CLIENT_SECRET
-    ) {
+    if (!env.DB || !env.PAYPAL_CLIENT_ID || !env.PAYPAL_CLIENT_SECRET) {
       return json({
         error: "Payment configuration is unavailable."
       }, 500);
     }
-
     const order = await env.DB.prepare(`
       SELECT id, status, customer_json,
              discount_code, discount_amount
@@ -1080,59 +804,40 @@ async function captureOrderUnlocked(orderID, env) {
       WHERE paypal_order_id = ?
       LIMIT 1
     `).bind(orderID).first();
-
     if (!order) {
       return json({ error: "Order not found." }, 404);
     }
-
     if (order.status === "PAID") {
-      const blackFridayBonus = order.discount_code === 'BLACKFRIDAY' ? await awardBlackFriday(env, orderID) : false;
+      const blackFridayBonus2 = order.discount_code === "BLACKFRIDAY" ? await awardBlackFriday(env, orderID) : false;
       return json({
-        blackFridayBonus,
+        blackFridayBonus: blackFridayBonus2,
         success: true,
         status: "COMPLETED"
       });
     }
-
     const token = await getPayPalAccessToken(env);
     const base = getPayPalBaseUrl(env);
-    const endpoint =
-      `${base}/v2/checkout/orders/${encodeURIComponent(orderID)}`;
-
+    const endpoint = `${base}/v2/checkout/orders/${encodeURIComponent(orderID)}`;
     const headers = {
       Authorization: `Bearer ${token}`
     };
-
-    // Reconcile a previous successful capture whose database update failed.
     const checkResponse = await fetch(endpoint, {
       method: "GET",
       headers
     });
-
     if (!checkResponse.ok) {
       return json({
         error: "Could not verify PayPal payment status. Please retry this order."
       }, 502);
     }
-
     const paypalOrder = await checkResponse.json();
-
-    const usesTiny10 =
-      order.discount_code === "TINY10" &&
-      Number(order.discount_amount) > 0;
-
+    const usesTiny10 = order.discount_code === "TINY10" && Number(order.discount_amount) > 0;
     const customer = JSON.parse(
       order.customer_json || "{}"
     );
-
-    const email = usesTiny10
-      ? normalizedEmail(customer.email)
-      : null;
-
-    // A completed payment must be recorded even if discount checks have changed.
+    const email = usesTiny10 ? normalizedEmail(customer.email) : null;
     if (paypalOrder.status === "COMPLETED") {
-      const paidAt = new Date().toISOString();
-
+      const paidAt2 = (/* @__PURE__ */ new Date()).toISOString();
       await env.DB.prepare(`
         UPDATE orders
         SET status = 'PAID',
@@ -1141,10 +846,9 @@ async function captureOrderUnlocked(orderID, env) {
         WHERE paypal_order_id = ?
       `).bind(
         JSON.stringify(paypalOrder),
-        paidAt,
+        paidAt2,
         orderID
       ).run();
-
       if (usesTiny10 && email) {
         await env.DB.prepare(`
           UPDATE discount_redemptions
@@ -1153,35 +857,31 @@ async function captureOrderUnlocked(orderID, env) {
             AND UPPER(discount_code) = 'TINY10'
             AND paypal_order_id = ?
         `).bind(
-          paidAt,
+          paidAt2,
           email,
           orderID
         ).run();
       }
-
-      const blackFridayBonus = order.discount_code === 'BLACKFRIDAY' ? await awardBlackFriday(env, orderID) : false;
+      const blackFridayBonus2 = order.discount_code === "BLACKFRIDAY" ? await awardBlackFriday(env, orderID) : false;
       return json({
-        blackFridayBonus,
+        blackFridayBonus: blackFridayBonus2,
         success: true,
         status: "COMPLETED",
         paypal: paypalOrder
       });
     }
-
     if (paypalOrder.status !== "APPROVED") {
       return json({
         error: "PayPal payment has not been approved.",
         status: paypalOrder.status
       }, 400);
     }
-
     if (usesTiny10) {
       if (!email) {
         return json({
           error: "Invalid customer email for TINY10."
         }, 400);
       }
-
       const priorPaid = await env.DB.prepare(`
         SELECT id FROM orders
         WHERE status = 'PAID'
@@ -1191,26 +891,17 @@ async function captureOrderUnlocked(orderID, env) {
           ))) = ?
         LIMIT 1
       `).bind(order.id, email).first();
-
       if (priorPaid) {
         return json({
           error: "TINY10 is for first-time customers only."
         }, 400);
       }
-
-      // Database UNIQUE index on normalized email + code is mandatory.
-      const existingClaim =
-        await findActiveTiny10Claim(env, email);
-
-      if (
-        existingClaim &&
-        existingClaim.paypal_order_id !== orderID
-      ) {
+      const existingClaim = await findActiveTiny10Claim(env, email);
+      if (existingClaim && existingClaim.paypal_order_id !== orderID) {
         return json({
           error: "TINY10 is already reserved or used."
         }, 409);
       }
-
       const reservation = await env.DB.prepare(`
         INSERT INTO discount_redemptions
           (email, discount_code, paypal_order_id,
@@ -1222,7 +913,6 @@ async function captureOrderUnlocked(orderID, env) {
         orderID,
         Number(order.discount_amount)
       ).run();
-
       if (reservation.meta?.changes !== 1) {
         const owner = await env.DB.prepare(`
           SELECT paypal_order_id
@@ -1231,7 +921,6 @@ async function captureOrderUnlocked(orderID, env) {
             AND UPPER(TRIM(discount_code)) = 'TINY10'
           LIMIT 1
         `).bind(email).first();
-
         if (!owner || owner.paypal_order_id !== orderID) {
           return json({
             error: "TINY10 has already been reserved or used."
@@ -1239,8 +928,6 @@ async function captureOrderUnlocked(orderID, env) {
         }
       }
     }
-
-    // Stable request ID makes retries of this PayPal capture idempotent.
     const captureResponse = await fetch(
       `${endpoint}/capture`,
       {
@@ -1248,32 +935,22 @@ async function captureOrderUnlocked(orderID, env) {
         headers: {
           ...headers,
           "Content-Type": "application/json",
-          "PayPal-Request-Id":
-            `capture-${order.id}`.slice(0, 108)
+          "PayPal-Request-Id": `capture-${order.id}`.slice(0, 108)
         }
       }
     );
-
     const captureData = await captureResponse.json();
-
     if (!captureResponse.ok) {
       console.error(
         "PayPal capture not confirmed:",
         captureData
       );
-
       return json({
         error: "Payment could not be confirmed. Retry this same order; do not place a second order yet."
       }, 502);
     }
-
-    const paid =
-      captureData.status === "COMPLETED";
-
-    const paidAt = paid
-      ? new Date().toISOString()
-      : null;
-
+    const paid = captureData.status === "COMPLETED";
+    const paidAt = paid ? (/* @__PURE__ */ new Date()).toISOString() : null;
     await env.DB.prepare(`
       UPDATE orders
       SET status = ?,
@@ -1286,7 +963,6 @@ async function captureOrderUnlocked(orderID, env) {
       paidAt,
       orderID
     ).run();
-
     if (paid && usesTiny10 && email) {
       await env.DB.prepare(`
         UPDATE discount_redemptions
@@ -1300,37 +976,27 @@ async function captureOrderUnlocked(orderID, env) {
         orderID
       ).run();
     }
-
-    const blackFridayBonus = paid && order.discount_code === 'BLACKFRIDAY' ? await awardBlackFriday(env, orderID) : false;
+    const blackFridayBonus = paid && order.discount_code === "BLACKFRIDAY" ? await awardBlackFriday(env, orderID) : false;
     return json({
       blackFridayBonus,
       success: paid,
       status: captureData.status,
       paypal: captureData
     });
-
   } catch (error) {
     console.error("Capture order error:", error);
-
     return json({
       error: "Unable to confirm payment. Retry the same order or contact us."
     }, 500);
   }
 }
-
- // ============================================
- // ADMIN AUTHENTICATION
- // ============================================
-
+__name(captureOrderUnlocked, "captureOrderUnlocked");
 function isAdmin(request, env) {
   if (!env.ADMIN_PASSWORD) return false;
-
-  const supplied =
-    request.headers.get("x-admin-password") || "";
-
+  const supplied = request.headers.get("x-admin-password") || "";
   return supplied === env.ADMIN_PASSWORD;
 }
-
+__name(isAdmin, "isAdmin");
 function adminError(request, env) {
   if (!env.ADMIN_PASSWORD) {
     return json(
@@ -1338,81 +1004,51 @@ function adminError(request, env) {
       500
     );
   }
-
   if (!isAdmin(request, env)) {
     return json({ error: "Unauthorized." }, 401);
   }
-
   return null;
 }
-
-// ============================================
-// WEBSITE VIEW TRACKING
-// ============================================
-
+__name(adminError, "adminError");
 async function trackPageView(request, env) {
   try {
     const origin = request.headers.get("Origin");
-
     if (origin && origin !== new URL(request.url).origin) {
       return json({ error: "Invalid origin." }, 403);
     }
-
     const body = await request.json();
-
-    let page = String(body.page || "")
-      .trim()
-      .split("?")[0]
-      .split("#")[0];
-
+    let page = String(body.page || "").trim().split("?")[0].split("#")[0];
     if (!page.startsWith("/") || page.length > 200) {
       return json({ error: "Invalid page." }, 400);
     }
-
-    if (
-      page.startsWith("/api/") ||
-      page === "/admin.html" ||
-      page.includes("..")
-    ) {
+    if (page.startsWith("/api/") || page === "/admin.html" || page.includes("..")) {
       return json({ error: "Page not tracked." }, 400);
     }
-
     if (page === "/") {
       page = "/index.html";
     }
-
-    const day = new Date().toISOString().slice(0, 10);
-
+    const day = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     await env.DB.prepare(`
       INSERT INTO page_views (day, page, views)
       VALUES (?, ?, 1)
       ON CONFLICT(day, page)
       DO UPDATE SET views = views + 1
     `).bind(day, page).run();
-
     return json({ success: true });
-
   } catch (error) {
     console.error("Page view tracking error:", error);
-
     return json(
       { error: "Could not record page view." },
       500
     );
   }
 }
-
-// ============================================
-// ADMIN DASHBOARD STATISTICS
-// ============================================
-
+__name(trackPageView, "trackPageView");
 async function getAdminStats(request, env) {
   const authError = adminError(request, env);
   if (authError) return authError;
-
   try {
-    const today = new Date().toISOString().slice(0, 10);
-
+    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const views = await env.DB.prepare(`
       SELECT
         COALESCE(SUM(views), 0) AS total_views,
@@ -1422,7 +1058,6 @@ async function getAdminStats(request, env) {
         ) AS today_views
       FROM page_views
     `).bind(today).first();
-
     const orders = await env.DB.prepare(`
       SELECT
         COUNT(CASE WHEN NOT EXISTS (SELECT 1 FROM order_payment_locks l WHERE l.paypal_order_id = orders.paypal_order_id AND l.kind = 'duplicate') THEN 1 END) AS total_orders,
@@ -1436,7 +1071,6 @@ async function getAdminStats(request, env) {
         ) AS total_sales
       FROM orders
     `).first();
-
     return json({
       totalViews: Number(views?.total_views || 0),
       todayViews: Number(views?.today_views || 0),
@@ -1445,25 +1079,18 @@ async function getAdminStats(request, env) {
       totalSales: Number(orders?.total_sales || 0),
       timezone: "UTC"
     });
-
   } catch (error) {
     console.error("Admin stats error:", error);
-
     return json(
       { error: "Unable to load statistics." },
       500
     );
   }
 }
-
-// ============================================
-// ADMIN EMAIL SUBSCRIBERS (READ ONLY)
-// ============================================
-
+__name(getAdminStats, "getAdminStats");
 async function getAdminSubscribers(request, env) {
   const authError = adminError(request, env);
   if (authError) return authError;
-
   try {
     const result = await env.DB.prepare(`
       SELECT email, first_name, subscribed_at, status
@@ -1471,31 +1098,23 @@ async function getAdminSubscribers(request, env) {
       ORDER BY subscribed_at DESC
       LIMIT 1000
     `).all();
-
-    return json((result.results || []).map(row => ({
+    return json((result.results || []).map((row) => ({
       email: row.email,
       firstName: row.first_name || "",
       subscribedAt: row.subscribed_at,
       status: row.status
     })));
-
   } catch (error) {
     console.error("Admin subscribers error:", error);
-
     return json({
       error: "Unable to load email subscribers."
     }, 500);
   }
 }
-
-// ============================================
-// ADMIN ORDER LIST
-// ============================================
-
+__name(getAdminSubscribers, "getAdminSubscribers");
 async function getAdminOrders(request, env) {
   const authError = adminError(request, env);
   if (authError) return authError;
-
   try {
     const result = await env.DB.prepare(`
       SELECT
@@ -1507,8 +1126,7 @@ async function getAdminOrders(request, env) {
         ON f.order_id = o.id
       ORDER BY o.created_at DESC
     `).all();
-
-    const orders = (result.results || []).map(row => ({
+    const orders = (result.results || []).map((row) => ({
       id: row.id,
       createdAt: row.created_at,
       status: row.status,
@@ -1520,64 +1138,51 @@ async function getAdminOrders(request, env) {
       totalQuantity: row.total_quantity,
       merchandiseTotal: row.merchandise_total,
       shippingTotal: row.shipping_total,
+      discountCode: row.discount_code || "",
+      fulfillmentMethod: row.discount_code === "PICKUP" ? "PICKUP" : "SHIPPING",
       total: row.total,
-      paypalCapture: row.paypal_capture_json
-        ? JSON.parse(row.paypal_capture_json)
-        : null,
+      paypalCapture: row.paypal_capture_json ? JSON.parse(row.paypal_capture_json) : null,
       paidAt: row.paid_at || null,
       shippedAt: row.fulfillment_shipped_at || null,
       archivedAt: row.fulfillment_archived_at || null,
-      fulfillmentStatus: row.fulfillment_archived_at
-        ? "ARCHIVED"
-        : row.fulfillment_shipped_at
-          ? "SHIPPED"
-          : "ACTIVE"
+      fulfillmentStatus: row.fulfillment_archived_at ? "ARCHIVED" : row.fulfillment_shipped_at ? "SHIPPED" : "ACTIVE"
     }));
-
     const closed = await env.DB.prepare("SELECT * FROM order_payment_locks WHERE kind IN ('manual-paid','duplicate')").all();
-    const closedMap = new Map((closed.results || []).map(r => [r.paypal_order_id, r]));
+    const closedMap = new Map((closed.results || []).map((r) => [r.paypal_order_id, r]));
     for (const order of orders) {
       const record = closedMap.get(order.paypalOrderId);
       if (!record) continue;
-      if (record.kind === 'duplicate') { order.archivedAt = record.recorded_at; order.fulfillmentStatus = 'ARCHIVED'; order.status = 'DUPLICATE'; }
-      else { order.paymentMethod = record.payment_method; }
-      order.orderNotes += '\n' + (record.kind === 'duplicate' ? 'Archived duplicate of ' : 'Manual payment: ' + record.payment_method + ' / reference: ') + record.reference;
+      if (record.kind === "duplicate") {
+        order.archivedAt = record.recorded_at;
+        order.fulfillmentStatus = "ARCHIVED";
+        order.status = "DUPLICATE";
+      } else {
+        order.paymentMethod = record.payment_method;
+      }
+      order.orderNotes += "\n" + (record.kind === "duplicate" ? "Archived duplicate of " : "Manual payment: " + record.payment_method + " / reference: ") + record.reference;
     }
-    const rewards = await env.DB.prepare('SELECT order_id FROM black_friday_rewards').all();
-    const winners = new Set((rewards.results || []).map(r => r.order_id));
+    const rewards = await env.DB.prepare("SELECT order_id FROM black_friday_rewards").all();
+    const winners = new Set((rewards.results || []).map((r) => r.order_id));
     for (const order of orders) {
       order.blackFridayBonus = winners.has(order.id);
-      if (order.blackFridayBonus) order.orderNotes += '\nBLACK FRIDAY: 1 free additional photo magnet. Await customer photo.';
+      if (order.blackFridayBonus) order.orderNotes += "\nBLACK FRIDAY: 1 free additional photo magnet. Await customer photo.";
     }
     return json(orders);
-
   } catch (error) {
     console.error("Admin orders error:", error);
-
     return json(
       { error: "Unable to load orders." },
       500
     );
   }
 }
-
-// ============================================
-// SHIP / ARCHIVE / RESTORE ORDERS
-// ============================================
-
-async function updateFulfillment(
-  request,
-  env,
-  orderId,
-  action
-) {
+__name(getAdminOrders, "getAdminOrders");
+async function updateFulfillment(request, env, orderId, action) {
   const authError = adminError(request, env);
   if (authError) return authError;
-
   if (!orderId || orderId.length > 150) {
     return json({ error: "Invalid order ID." }, 400);
   }
-
   try {
     const order = await env.DB.prepare(`
       SELECT
@@ -1591,23 +1196,18 @@ async function updateFulfillment(
       WHERE o.id = ?
       LIMIT 1
     `).bind(orderId).first();
-
     if (!order) {
       return json({ error: "Order not found." }, 404);
     }
-
     if (order.status !== "PAID") {
       return json(
         {
-          error:
-            "Only paid orders can be marked as shipped or archived."
+          error: "Only paid orders can be marked as shipped or archived."
         },
         400
       );
     }
-
-    const now = new Date().toISOString();
-
+    const now = (/* @__PURE__ */ new Date()).toISOString();
     if (action === "ship") {
       if (order.archived_at) {
         return json(
@@ -1615,7 +1215,6 @@ async function updateFulfillment(
           400
         );
       }
-
       if (order.shipped_at) {
         return json({
           success: true,
@@ -1623,7 +1222,6 @@ async function updateFulfillment(
           shippedAt: order.shipped_at
         });
       }
-
       await env.DB.prepare(`
         INSERT INTO order_fulfillment (
           order_id, shipped_at, archived_at
@@ -1638,14 +1236,12 @@ async function updateFulfillment(
             excluded.shipped_at
           )
       `).bind(now, orderId).run();
-
       return json({
         success: true,
         fulfillmentStatus: "SHIPPED",
         shippedAt: now
       });
     }
-
     if (action === "archive") {
       if (!order.shipped_at) {
         return json(
@@ -1653,7 +1249,6 @@ async function updateFulfillment(
           400
         );
       }
-
       if (order.archived_at) {
         return json({
           success: true,
@@ -1661,7 +1256,6 @@ async function updateFulfillment(
           archivedAt: order.archived_at
         });
       }
-
       await env.DB.prepare(`
         UPDATE order_fulfillment
         SET archived_at = ?
@@ -1669,68 +1263,51 @@ async function updateFulfillment(
           AND shipped_at IS NOT NULL
           AND archived_at IS NULL
       `).bind(now, orderId).run();
-
       return json({
         success: true,
         fulfillmentStatus: "ARCHIVED",
         archivedAt: now
       });
     }
-
     if (action === "restore") {
       if (!order.archived_at) {
         return json({
           success: true,
-          fulfillmentStatus: order.shipped_at
-            ? "SHIPPED"
-            : "ACTIVE"
+          fulfillmentStatus: order.shipped_at ? "SHIPPED" : "ACTIVE"
         });
       }
-
       await env.DB.prepare(`
         UPDATE order_fulfillment
         SET archived_at = NULL
         WHERE order_id = ?
       `).bind(orderId).run();
-
       return json({
         success: true,
         fulfillmentStatus: "SHIPPED"
       });
     }
-
     return json({ error: "Invalid action." }, 400);
-
   } catch (error) {
     console.error("Fulfillment update error:", error);
-
     return json(
       { error: "Unable to update order." },
       500
     );
   }
 }
-
+__name(updateFulfillment, "updateFulfillment");
 async function deleteUnpaidOrder(request, env, orderId) {
   const authError = adminError(request, env);
   if (authError) return authError;
-
   if (!orderId || orderId.length > 150) {
     return json({ error: "Invalid order ID." }, 400);
   }
-
   if (!env.DB) {
     return json({ error: "Database is unavailable." }, 503);
   }
-
   try {
-    // Manual override requires additional admin confirmation.
     const body = await request.json().catch(() => ({}));
-
-    const manualOverride =
-      body.manualOverride === true &&
-      body.confirmation === "DELETE PENDING ORDER";
-
+    const manualOverride = body.manualOverride === true && body.confirmation === "DELETE PENDING ORDER";
     const order = await env.DB.prepare(`
       SELECT
         id,
@@ -1742,60 +1319,41 @@ async function deleteUnpaidOrder(request, env, orderId) {
       WHERE id = ?
       LIMIT 1
     `).bind(orderId).first();
-
     if (!order) {
       return json({ error: "Order not found." }, 404);
     }
-
-    if (
-      order.status !== "PENDING" ||
-      !order.paypal_order_id
-    ) {
+    if (order.status !== "PENDING" || !order.paypal_order_id) {
       return json({
         error: "Only unpaid pending orders can be deleted."
       }, 409);
     }
-
-    if (await env.DB.prepare("SELECT 1 FROM order_payment_locks WHERE paypal_order_id = ?").bind(order.paypal_order_id).first()) return json({error: "Order is locked or closed."}, 409);
-    // A reserved TINY10 discount must not be orphaned.
+    if (await env.DB.prepare("SELECT 1 FROM order_payment_locks WHERE paypal_order_id = ?").bind(order.paypal_order_id).first()) return json({ error: "Order is locked or closed." }, 409);
     const claim = await env.DB.prepare(`
       SELECT paypal_order_id
       FROM discount_redemptions
       WHERE paypal_order_id = ?
       LIMIT 1
     `).bind(order.paypal_order_id).first();
-
     if (claim) {
       return json({
-        error:
-          "This order has a discount reservation. Contact support before deleting it."
+        error: "This order has a discount reservation. Contact support before deleting it."
       }, 409);
     }
-
-    // Payment evidence blocks deletion, even with manual override.
     if (order.paid_at || order.paypal_capture_json) {
       return json({
-        error:
-          "This order has payment records and cannot be deleted."
+        error: "This order has payment records and cannot be deleted."
       }, 409);
     }
-
     if (!manualOverride) {
-      if (
-        !env.PAYPAL_CLIENT_ID ||
-        !env.PAYPAL_CLIENT_SECRET
-      ) {
+      if (!env.PAYPAL_CLIENT_ID || !env.PAYPAL_CLIENT_SECRET) {
         return json({
           error: "PayPal verification is unavailable.",
           manualOverrideAvailable: true
         }, 502);
       }
-
       let paypalResponse;
-
       try {
         const token = await getPayPalAccessToken(env);
-
         paypalResponse = await fetch(
           `${getPayPalBaseUrl(env)}/v2/checkout/orders/${encodeURIComponent(order.paypal_order_id)}`,
           {
@@ -1804,45 +1362,34 @@ async function deleteUnpaidOrder(request, env, orderId) {
             }
           }
         );
-
       } catch (error) {
         console.error(
           "PayPal delete verification failed:",
           error
         );
-
         return json({
           error: "PayPal verification failed.",
           manualOverrideAvailable: true
         }, 502);
       }
-
       if (!paypalResponse.ok) {
         return json({
           error: "PayPal status could not be verified.",
           manualOverrideAvailable: true
         }, 502);
       }
-
       const paypalOrder = await paypalResponse.json();
-
       const safeStatuses = [
         "CREATED",
         "PAYER_ACTION_REQUIRED",
         "VOIDED"
       ];
-
       if (!safeStatuses.includes(paypalOrder.status)) {
         return json({
-          error:
-            "PayPal status is " +
-            String(paypalOrder.status || "unknown") +
-            ". This order cannot be safely deleted."
+          error: "PayPal status is " + String(paypalOrder.status || "unknown") + ". This order cannot be safely deleted."
         }, 409);
       }
     }
-
-    // Recheck local state to prevent deleting a newly paid order.
     const deleted = await env.DB.prepare(`
       DELETE FROM orders
       WHERE id = ?
@@ -1866,63 +1413,42 @@ async function deleteUnpaidOrder(request, env, orderId) {
       order.paypal_order_id,
       orderId
     ).run();
-
     if (deleted.meta?.changes !== 1) {
       return json({
-        error:
-          "Order changed or has related records. Nothing was deleted."
+        error: "Order changed or has related records. Nothing was deleted."
       }, 409);
     }
-
     return json({ success: true });
-
   } catch (error) {
     console.error("Delete unpaid order error:", error);
-
     return json({
       error: "Unable to safely delete this order."
     }, 500);
   }
 }
-
-// ============================================
-// EMAIL MARKETING SETTINGS
-// ============================================
-
-const FIRST_ORDER_CODE = "TINY10";
-const FIRST_ORDER_MINIMUM = 20;
-const FIRST_ORDER_PERCENT = 10;
-const FIRST_ORDER_MAX_SAVINGS = 5;
-
-const EMAIL_FROM =
-  "Tiny Memories Magnet Co. <hello@tinymemoriesmagnetco.com>";
-
+__name(deleteUnpaidOrder, "deleteUnpaidOrder");
+var FIRST_ORDER_CODE = "TINY10";
+var FIRST_ORDER_MINIMUM = 20;
+var FIRST_ORDER_PERCENT = 10;
+var FIRST_ORDER_MAX_SAVINGS = 5;
+var EMAIL_FROM = "Tiny Memories Magnet Co. <hello@tinymemoriesmagnetco.com>";
 function isSameSiteRequest(request) {
   const origin = request.headers.get("Origin");
-
-  return !origin ||
-    origin === new URL(request.url).origin;
+  return !origin || origin === new URL(request.url).origin;
 }
-
+__name(isSameSiteRequest, "isSameSiteRequest");
 function normalizedEmail(value) {
-  const email = String(value || "")
-    .trim()
-    .toLowerCase();
-
-  if (
-    email.length > 254 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-  ) {
+  const email = String(value || "").trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return null;
   }
-
   return email;
 }
-
+__name(normalizedEmail, "normalizedEmail");
 function escapeEmailHtml(value) {
   return String(value).replace(
     /[&<>"']/g,
-    char => ({
+    (char) => ({
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
@@ -1931,19 +1457,11 @@ function escapeEmailHtml(value) {
     })[char]
   );
 }
-
-// ============================================
-// SEND EMAIL THROUGH RESEND
-// ============================================
-
-async function sendResendEmail(
-  env,
-  { to, subject, html, text, unsubscribeUrl, attachments }
-) {
+__name(escapeEmailHtml, "escapeEmailHtml");
+async function sendResendEmail(env, { to, subject, html, text, unsubscribeUrl, attachments }) {
   if (!env.RESEND_API_KEY) {
     throw new Error("RESEND_API_KEY is not configured.");
   }
-
   const response = await fetch(
     "https://api.resend.com/emails",
     {
@@ -1958,73 +1476,55 @@ async function sendResendEmail(
         subject,
         html,
         text,
-        ...(attachments ? { attachments } : {}),
-        ...(unsubscribeUrl
-          ? {
-              headers: {
-                "List-Unsubscribe": `<${unsubscribeUrl}>`
-              }
-            }
-          : {})
+        ...attachments ? { attachments } : {},
+        ...unsubscribeUrl ? {
+          headers: {
+            "List-Unsubscribe": `<${unsubscribeUrl}>`
+          }
+        } : {}
       })
     }
   );
-
   if (!response.ok) {
     console.error(
       "Resend email delivery failed:",
       response.status
     );
-
     throw new Error("Email delivery failed.");
   }
-
   return response.json();
 }
-
-// ============================================
-// EMAIL SIGNUP
-// ============================================
-
+__name(sendResendEmail, "sendResendEmail");
 async function subscribeToEmails(request, env) {
   if (!isSameSiteRequest(request)) {
     return json({ error: "Invalid origin." }, 403);
   }
-
   if (!env.DB) {
     return json({ error: "Database unavailable." }, 500);
   }
-
   try {
     const body = await request.json();
-
     if (body.website) {
       return json({ success: true });
     }
-
     const email = normalizedEmail(body.email);
-
     const firstName = String(
       body.firstName || ""
     ).trim().slice(0, 80);
-
     if (!email) {
       return json(
         { error: "Enter a valid email address." },
         400
       );
     }
-
     if (body.consent !== true) {
       return json(
         {
-          error:
-            "Please agree to receive marketing emails."
+          error: "Please agree to receive marketing emails."
         },
         400
       );
     }
-
     const existing = await env.DB.prepare(`
       SELECT
         email,
@@ -2034,13 +1534,8 @@ async function subscribeToEmails(request, env) {
       FROM email_subscribers
       WHERE email = ?
     `).bind(email).first();
-
-    const now = new Date().toISOString();
-
-    const token =
-      existing?.unsubscribe_token ||
-      crypto.randomUUID();
-
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const token = existing?.unsubscribe_token || crypto.randomUUID();
     if (existing) {
       if (existing.status !== "subscribed") {
         await env.DB.prepare(`
@@ -2051,9 +1546,7 @@ async function subscribeToEmails(request, env) {
             subscribed_at = ?,
             status = 'subscribed'
           WHERE email = ?
-        `)
-          .bind(firstName, now, now, email)
-          .run();
+        `).bind(firstName, now, now, email).run();
       }
     } else {
       await env.DB.prepare(`
@@ -2067,33 +1560,18 @@ async function subscribeToEmails(request, env) {
           welcome_sent_at
         )
         VALUES (?, ?, ?, ?, 'subscribed', ?, NULL)
-      `)
-        .bind(
-          email,
-          firstName,
-          now,
-          now,
-          token
-        )
-        .run();
+      `).bind(
+        email,
+        firstName,
+        now,
+        now,
+        token
+      ).run();
     }
-
-    // Keep welcome emails disabled until the
-    // actual PayPal discount has been tested.
-    if (
-      env.WELCOME_DISCOUNT_READY === "true" &&
-      !existing?.welcome_sent_at
-    ) {
+    if (env.WELCOME_DISCOUNT_READY === "true" && !existing?.welcome_sent_at) {
       const site = new URL(request.url).origin;
-
-      const unsubscribeUrl =
-        `${site}/api/unsubscribe?token=` +
-        encodeURIComponent(token);
-
-      const greeting = firstName
-        ? `Hi ${escapeEmailHtml(firstName)},`
-        : "Hello!";
-
+      const unsubscribeUrl = `${site}/api/unsubscribe?token=` + encodeURIComponent(token);
+      const greeting = firstName ? `Hi ${escapeEmailHtml(firstName)},` : "Hello!";
       const html = `
         <div style="
           font-family: Georgia, serif;
@@ -2155,86 +1633,58 @@ async function subscribeToEmails(request, env) {
           </p>
         </div>
       `;
-
-      const text =
-        "Welcome to Tiny Memories Magnet Co.! " +
-        "Use TINY10 for 10% off your first order " +
-        "of $20 or more, up to $5 savings. " +
-        "Minimum $20 merchandise purchase, " +
-        "excluding shipping. One use per customer. " +
-        `Shop: ${site}/shop-magnets.html. ` +
-        `Unsubscribe: ${unsubscribeUrl}`;
-
+      const text = `Welcome to Tiny Memories Magnet Co.! Use TINY10 for 10% off your first order of $20 or more, up to $5 savings. Minimum $20 merchandise purchase, excluding shipping. One use per customer. Shop: ${site}/shop-magnets.html. Unsubscribe: ${unsubscribeUrl}`;
       try {
         await sendResendEmail(env, {
           to: email,
-          subject:
-            "Welcome to Tiny Memories — your first-order gift",
+          subject: "Welcome to Tiny Memories \u2014 your first-order gift",
           html,
           text,
           unsubscribeUrl
         });
-
         await env.DB.prepare(`
           UPDATE email_subscribers
           SET welcome_sent_at = ?
           WHERE email = ?
             AND welcome_sent_at IS NULL
             AND status = 'subscribed'
-        `)
-          .bind(new Date().toISOString(), email)
-          .run();
-
+        `).bind((/* @__PURE__ */ new Date()).toISOString(), email).run();
       } catch (error) {
         console.error(
           "Welcome email could not be sent:",
           error
         );
-
       }
     }
-
     return json({
       success: true,
-      message:
-        "Thank you for joining our email list!"
+      message: "Thank you for joining our email list!"
     });
-
   } catch (error) {
     console.error("Email signup error:", error);
-
     return json(
       { error: "Unable to save your subscription." },
       500
     );
   }
 }
-
-// ============================================
-// UNSUBSCRIBE FROM MARKETING EMAILS
-// ============================================
-
+__name(subscribeToEmails, "subscribeToEmails");
 async function unsubscribeFromEmails(request, env) {
-  const token =
-    new URL(request.url).searchParams.get("token") || "";
-
+  const token = new URL(request.url).searchParams.get("token") || "";
   if (!/^[0-9a-f-]{36}$/i.test(token)) {
     return new Response(
       "Invalid unsubscribe link.",
       { status: 400 }
     );
   }
-
   try {
     await env.DB.prepare(`
       UPDATE email_subscribers
       SET status = 'unsubscribed'
       WHERE unsubscribe_token = ?
     `).bind(token).run();
-
     return new Response(
-      "You have been unsubscribed from " +
-      "Tiny Memories Magnet Co. emails.",
+      "You have been unsubscribed from Tiny Memories Magnet Co. emails.",
       {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
@@ -2242,45 +1692,34 @@ async function unsubscribeFromEmails(request, env) {
         }
       }
     );
-
   } catch (error) {
     console.error("Unsubscribe error:", error);
-
     return new Response(
       "Could not process unsubscribe request.",
       { status: 500 }
     );
   }
 }
-
-// ============================================
-// VALIDATE TINY10 DISCOUNT
-// ============================================
-
+__name(unsubscribeFromEmails, "unsubscribeFromEmails");
 async function validateDiscount(request, env) {
   if (!isSameSiteRequest(request)) {
     return json({ error: "Invalid origin." }, 403);
   }
-
   if (!env.DB) {
     return json({ error: "Database unavailable." }, 500);
   }
-
   try {
     const body = await request.json();
-
-    const code = String(body.discountCode || "")
-      .trim()
-      .toUpperCase();
-
+    const code = String(body.discountCode || "").trim().toUpperCase();
     const email = normalizedEmail(body.email);
-
-    if (code === 'BLACKFRIDAY' && code === blackFridayCode(env)) {
+    if (code === "BLACKFRIDAY" && code === blackFridayCode(env)) {
       try {
-        const priced = priceCart(Array.isArray(body.cart) ? body.cart : (Array.isArray(body.items) ? body.items : []));
-        const discountAmount = calculateBlackFridayDiscount(env, priced);
-        return json({ valid: true, discountCode: code, discountAmount, merchandiseTotal: priced.merchandiseTotal });
-      } catch (error) { return json({ valid: false, error: error.message }, 400); }
+        const priced2 = priceCart(Array.isArray(body.cart) ? body.cart : Array.isArray(body.items) ? body.items : []);
+        const discountAmount2 = calculateBlackFridayDiscount(env, priced2);
+        return json({ valid: true, discountCode: code, discountAmount: discountAmount2, merchandiseTotal: priced2.merchandiseTotal });
+      } catch (error) {
+        return json({ valid: false, error: error.message }, 400);
+      }
     }
     if (code !== FIRST_ORDER_CODE) {
       return json({
@@ -2288,29 +1727,20 @@ async function validateDiscount(request, env) {
         error: "Invalid discount code."
       }, 400);
     }
-
     if (!email) {
       return json({
         valid: false,
         error: "Enter your email address first."
       }, 400);
     }
-
-    const items = Array.isArray(body.cart)
-      ? body.cart
-      : Array.isArray(body.items)
-        ? body.items
-        : [];
-
+    const items = Array.isArray(body.cart) ? body.cart : Array.isArray(body.items) ? body.items : [];
     if (items.length === 0) {
       return json({
         valid: false,
         error: "Add products to your cart first."
       }, 400);
     }
-
     let priced;
-
     try {
       priced = priceCart(items);
     } catch (error) {
@@ -2319,10 +1749,8 @@ async function validateDiscount(request, env) {
         error: error.message
       }, 400);
     }
-
     const merchandiseTotal = priced.merchandiseTotal;
     const customPhotoTotal = priced.customPhotoTotal;
-
     if (customPhotoTotal < FIRST_ORDER_MINIMUM) {
       return json({
         valid: false,
@@ -2331,11 +1759,9 @@ async function validateDiscount(request, env) {
         amountNeeded: Number(
           (FIRST_ORDER_MINIMUM - customPhotoTotal).toFixed(2)
         ),
-        error:
-          "Spend at least $20 on Custom Photo Magnets to use TINY10."
+        error: "Spend at least $20 on Custom Photo Magnets to use TINY10."
       }, 400);
     }
-
     const subscriber = await env.DB.prepare(`
       SELECT email
       FROM email_subscribers
@@ -2343,14 +1769,12 @@ async function validateDiscount(request, env) {
         AND status = 'subscribed'
       LIMIT 1
     `).bind(email).first();
-
     if (!subscriber) {
       return json({
         valid: false,
         error: "This offer is for email subscribers."
       }, 400);
     }
-
     const previousOrder = await env.DB.prepare(`
       SELECT id
       FROM orders
@@ -2360,39 +1784,31 @@ async function validateDiscount(request, env) {
         ) = ?
       LIMIT 1
     `).bind(email).first();
-
     if (previousOrder) {
       return json({
         valid: false,
         error: "This offer is for first-time customers."
       }, 400);
     }
-
     const redemption = await findActiveTiny10Claim(
       env,
       email
     );
-
     if (redemption) {
       return json({
         valid: false,
         error: "This discount has already been used."
       }, 400);
     }
-
     const discountAmount = Number(
       Math.min(
         customPhotoTotal * (FIRST_ORDER_PERCENT / 100),
         FIRST_ORDER_MAX_SAVINGS
       ).toFixed(2)
     );
-
-    // Live shipping is calculated separately by Shippo.
-    // Do not substitute a fixed shipping amount.
     const discountedMerchandiseTotal = Number(
       (merchandiseTotal - discountAmount).toFixed(2)
     );
-
     return json({
       valid: true,
       discountCode: FIRST_ORDER_CODE,
@@ -2405,36 +1821,26 @@ async function validateDiscount(request, env) {
       shippingTotal: null,
       estimatedTotal: null,
       discountedMerchandiseTotal,
-      message:
-        "TINY10 is eligible for this cart and email. Shipping is calculated separately."
+      message: "TINY10 is eligible for this cart and email. Shipping is calculated separately."
     });
-
   } catch (error) {
     console.error("Discount validation error:", error);
-
     return json({
       error: "Unable to validate discount."
     }, 500);
   }
 }
-
-async function calculateTiny10Discount(
-  env,
-  email,
-  customPhotoTotal
-) {
+__name(validateDiscount, "validateDiscount");
+async function calculateTiny10Discount(env, email, customPhotoTotal) {
   const normalized = normalizedEmail(email);
-
   if (!normalized) {
     throw new Error("Enter a valid email address.");
   }
-
   if (customPhotoTotal < FIRST_ORDER_MINIMUM) {
     throw new Error(
       "Spend at least $20 on Custom Photo Magnets to use TINY10."
     );
   }
-
   const subscriber = await env.DB.prepare(`
     SELECT email
     FROM email_subscribers
@@ -2442,13 +1848,11 @@ async function calculateTiny10Discount(
       AND status = 'subscribed'
     LIMIT 1
   `).bind(normalized).first();
-
   if (!subscriber) {
     throw new Error(
       "TINY10 is available to email subscribers only."
     );
   }
-
   const previousOrder = await env.DB.prepare(`
     SELECT id
     FROM orders
@@ -2456,114 +1860,60 @@ async function calculateTiny10Discount(
       AND LOWER(TRIM(json_extract(customer_json, '$.email'))) = ?
     LIMIT 1
   `).bind(normalized).first();
-
   if (previousOrder) {
     throw new Error(
       "TINY10 is for first-time customers only."
     );
   }
-
   const alreadyUsed = await findActiveTiny10Claim(
     env,
     normalized
   );
-
   if (alreadyUsed) {
     throw new Error(
       "TINY10 has already been used."
     );
   }
-
   const discountCents = Math.min(
     Math.round(FIRST_ORDER_MAX_SAVINGS * 100),
     Math.round(
-      customPhotoTotal *
-      100 *
-      (FIRST_ORDER_PERCENT / 100)
+      customPhotoTotal * 100 * (FIRST_ORDER_PERCENT / 100)
     )
   );
-
   return discountCents / 100;
 }
-
-// ============================================
-// SAVE THE DATE CUSTOM DESIGN REQUESTS
-// ============================================
-
-// Custom design requests are emailed to the shop,
-// not charged through checkout.
-
+__name(calculateTiny10Discount, "calculateTiny10Discount");
 async function submitSaveDateRequest(request, env) {
   if (!isSameSiteRequest(request)) {
     return json({ error: "Invalid origin." }, 403);
   }
-
   try {
     const body = await request.json();
-
     if (body.website) {
       return json({ success: true });
     }
-
     const email = normalizedEmail(body.email);
-
-    const name = String(body.name || "")
-      .trim()
-      .slice(0, 150);
-
+    const name = String(body.name || "").trim().slice(0, 150);
     const details = body.details || {};
-
-    const names = String(details.names || "")
-      .trim()
-      .slice(0, 200);
-
-    const date = String(details.date || "")
-      .trim()
-      .slice(0, 100);
-
-    const colors = String(details.colors || "")
-      .trim()
-      .slice(0, 500);
-
-    const design = String(details.design || "")
-      .trim()
-      .slice(0, 100);
-
-    const ideas = String(details.ideas || "")
-      .trim()
-      .slice(0, 2000);
-
-    const wording = String(details.wording || "")
-      .trim()
-      .slice(0, 1000);
-
+    const names = String(details.names || "").trim().slice(0, 200);
+    const date = String(details.date || "").trim().slice(0, 100);
+    const colors = String(details.colors || "").trim().slice(0, 500);
+    const design = String(details.design || "").trim().slice(0, 100);
+    const ideas = String(details.ideas || "").trim().slice(0, 2e3);
+    const wording = String(details.wording || "").trim().slice(0, 1e3);
     const quantity = Number(body.quantity);
-
-    if (
-      !email ||
-      !name ||
-      !names ||
-      !date ||
-      !design ||
-      ![50, 75, 100, 150, 200].includes(quantity)
-    ) {
+    if (!email || !name || !names || !date || !design || ![50, 75, 100, 150, 200].includes(quantity)) {
       return json({
         error: "Please complete the required request details."
       }, 400);
     }
-
     const photo = String(body.photo || "");
-
-    const match =
-      /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/
-        .exec(photo);
-
-    if (!match || photo.length > 450000) {
+    const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(photo);
+    if (!match || photo.length > 45e4) {
       return json({
         error: "Please upload a valid compressed photo."
       }, 400);
     }
-
     const lines = [
       "New Save the Date custom design request",
       `Customer: ${name}`,
@@ -2575,63 +1925,36 @@ async function submitSaveDateRequest(request, env) {
       `Colors: ${colors}`,
       `Wording: ${wording}`,
       `Ideas: ${ideas}`,
-      `Envelopes: ${
-        details.envelopes === "quote"
-          ? "Quote requested"
-          : "Not needed"
-      }`
+      `Envelopes: ${details.envelopes === "quote" ? "Quote requested" : "Not needed"}`
     ];
-
     const message = lines.join("\n");
-
     await sendResendEmail(env, {
       to: "tinymemoriesmagnetco@outlook.com",
       subject: "New Save the Date custom request",
-      html:
-        '<pre style="white-space:pre-wrap;font-family:Arial,sans-serif">' +
-        escapeEmailHtml(message) +
-        "</pre>",
+      html: '<pre style="white-space:pre-wrap;font-family:Arial,sans-serif">' + escapeEmailHtml(message) + "</pre>",
       text: message,
       attachments: [{
-        filename:
-          "save-the-date-photo." +
-          (match[1] === "jpeg" ? "jpg" : match[1]),
+        filename: "save-the-date-photo." + (match[1] === "jpeg" ? "jpg" : match[1]),
         content: match[2]
       }]
     });
-
     return json({ success: true });
-
   } catch (error) {
     console.error("Save the Date request error:", error);
-
     return json({
-      error:
-        "Could not send your request. Please email us directly."
+      error: "Could not send your request. Please email us directly."
     }, 500);
   }
 }
-
-// ============================================
-// VENDOR MARKET: separate D1 table and private R2 photos
-// Required bindings: DB (D1), VENDOR_PHOTOS (R2),
-// ADMIN_PASSWORD (secret).
-// ============================================
-
-const VENDOR_PRICES = { 1: 3, 3: 9, 6: 18, 9: 24 };
-
-const VENDOR_MAX_PHOTO_BYTES = 15 * 1024 * 1024;
-
-const VENDOR_MAX_REQUEST_BYTES =
-  9 * VENDOR_MAX_PHOTO_BYTES + 1000000;
-
+__name(submitSaveDateRequest, "submitSaveDateRequest");
+var VENDOR_PRICES = { 1: 3, 3: 9, 6: 18, 9: 24 };
+var VENDOR_MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+var VENDOR_MAX_REQUEST_BYTES = 9 * VENDOR_MAX_PHOTO_BYTES + 1e6;
 function vendorOriginOK(request) {
   const origin = request.headers.get("Origin");
-
-  return !origin ||
-    origin === new URL(request.url).origin;
+  return !origin || origin === new URL(request.url).origin;
 }
-
+__name(vendorOriginOK, "vendorOriginOK");
 function vendorFileType(bytes, filename) {
   const a = new Uint8Array(bytes.slice(0, 16));
   if (a[0] === 255 && a[1] === 216 && a[2] === 255) return "image/jpeg";
@@ -2641,309 +1964,272 @@ function vendorFileType(bytes, filename) {
   if (boxType === "ftyp" && /^(heic|heix|hevc|hevx|mif1|msf1)$/.test(heicBrand)) return "image/heic";
   return null;
 }
-
+__name(vendorFileType, "vendorFileType");
 async function submitVendorOrder(request, env) {
-  if (!vendorOriginOK(request)) return json({error:"Invalid origin."},403);
-  if (!env.DB || !env.VENDOR_PHOTOS) return json({error:"Vendor storage is not configured."},503);
+  if (!vendorOriginOK(request)) return json({ error: "Invalid origin." }, 403);
+  if (!env.DB || !env.VENDOR_PHOTOS) return json({ error: "Vendor storage is not configured." }, 503);
   const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > VENDOR_MAX_REQUEST_BYTES) return json({error:"Photos exceed upload limit."},413);
-
+  if (contentLength > VENDOR_MAX_REQUEST_BYTES) return json({ error: "Photos exceed upload limit." }, 413);
   let uploaded = [];
   let saved = false;
-
   try {
     const form = await request.formData();
-    const name = String(form.get("customerName") || "").trim().slice(0,100);
-    const contact = String(form.get("contact") || "").trim().slice(0,160);
-    const notes = String(form.get("notes") || "").trim().slice(0,500);
+    const name = String(form.get("customerName") || "").trim().slice(0, 100);
+    const contact = String(form.get("contact") || "").trim().slice(0, 160);
+    const notes = String(form.get("notes") || "").trim().slice(0, 500);
     const quantity = Number(form.get("bundle"));
     const photos = form.getAll("photos");
-
     if (!name || !Object.hasOwn(VENDOR_PRICES, quantity) || photos.length !== quantity) {
-      return json({error:"Enter your name and upload exactly one photo per magnet."},400);
+      return json({ error: "Enter your name and upload exactly one photo per magnet." }, 400);
     }
-
     const validated = [];
-
     for (const photo of photos) {
       if (typeof photo === "string" || !photo.size || photo.size > VENDOR_MAX_PHOTO_BYTES) {
-        return json({error:"Each photo must be between 1 byte and 15 MB."},400);
+        return json({ error: "Each photo must be between 1 byte and 15 MB." }, 400);
       }
-
       const bytes = await photo.arrayBuffer();
       const type = vendorFileType(bytes, photo.name);
-      if (!type) return json({error:"Only JPG, PNG, or HEIC photos are supported."},400);
-      validated.push({bytes, type});
+      if (!type) return json({ error: "Only JPG, PNG, or HEIC photos are supported." }, 400);
+      validated.push({ bytes, type });
     }
-
     const orderId = "VM-" + crypto.randomUUID().slice(0, 8).toUpperCase();
     const photoKeys = [];
-
-    // Upload photos concurrently to reduce wait time at the booth.
-    // allSettled ensures every upload finishes before cleanup on failure.
     const candidateKeys = validated.map((file, i) => {
       const ext = file.type === "image/png" ? "png" : file.type === "image/heic" ? "heic" : "jpg";
       return `vendor/${orderId}/${i + 1}.${ext}`;
     });
     uploaded.push(...candidateKeys);
     const results = await Promise.allSettled(validated.map(async (file, i) => {
-      await env.VENDOR_PHOTOS.put(candidateKeys[i], file.bytes, {httpMetadata:{contentType:file.type}});
+      await env.VENDOR_PHOTOS.put(candidateKeys[i], file.bytes, { httpMetadata: { contentType: file.type } });
     }));
-    const failed = results.find(result => result.status === "rejected");
+    const failed = results.find((result) => result.status === "rejected");
     if (failed) throw failed.reason;
     photoKeys.push(...candidateKeys);
-
     await env.DB.prepare(`INSERT INTO vendor_orders
       (id, created_at, customer_name, contact, notes, quantity, total, status, photo_keys_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'AWAITING_PAYMENT', ?)`)
-      .bind(orderId, new Date().toISOString(), name, contact, notes, quantity,
-        VENDOR_PRICES[quantity], JSON.stringify(photoKeys)).run();
-
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'AWAITING_PAYMENT', ?)`).bind(
+      orderId,
+      (/* @__PURE__ */ new Date()).toISOString(),
+      name,
+      contact,
+      notes,
+      quantity,
+      VENDOR_PRICES[quantity],
+      JSON.stringify(photoKeys)
+    ).run();
     saved = true;
-
-    return json({orderId, quantity, total:VENDOR_PRICES[quantity], status:"AWAITING_PAYMENT"},201);
-
+    return json({ orderId, quantity, total: VENDOR_PRICES[quantity], status: "AWAITING_PAYMENT" }, 201);
   } catch (err) {
-    console.error("Vendor order error:",err);
-    return json({error:"Unable to save order. Please ask for help at the booth."},500);
+    console.error("Vendor order error:", err);
+    return json({ error: "Unable to save order. Please ask for help at the booth." }, 500);
   } finally {
     if (!saved) {
       for (const key of uploaded) {
         try {
           await env.VENDOR_PHOTOS.delete(key);
-        } catch(e) {
+        } catch (e) {
           console.error("Orphan cleanup failed", e);
         }
       }
     }
   }
 }
-
+__name(submitVendorOrder, "submitVendorOrder");
 async function listVendorOrders(request, env) {
-  const auth = adminError(request,env);
+  const auth = adminError(request, env);
   if (auth) return auth;
-  if (!env.DB) return json({error:"Database unavailable."},503);
-
+  if (!env.DB) return json({ error: "Database unavailable." }, 503);
   try {
     const rows = await env.DB.prepare(`SELECT id,created_at,customer_name,contact,notes,quantity,total,status,paid_at,ready_at,picked_up_at,photo_keys_json
       FROM vendor_orders WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 200`).all();
-
-    return json((rows.results || []).map(r=>({
-      id:r.id,
-      createdAt:r.created_at,
-      name:r.customer_name,
-      contact:r.contact,
-      notes:r.notes,
-      quantity:r.quantity,
-      total:r.total,
-      status:r.status,
-      paidAt:r.paid_at,
-      readyAt:r.ready_at,
-      pickedUpAt:r.picked_up_at,
-      photoCount:JSON.parse(r.photo_keys_json).length
+    return json((rows.results || []).map((r) => ({
+      id: r.id,
+      createdAt: r.created_at,
+      name: r.customer_name,
+      contact: r.contact,
+      notes: r.notes,
+      quantity: r.quantity,
+      total: r.total,
+      status: r.status,
+      paidAt: r.paid_at,
+      readyAt: r.ready_at,
+      pickedUpAt: r.picked_up_at,
+      photoCount: JSON.parse(r.photo_keys_json).length
     })));
-
-  } catch(e) {
+  } catch (e) {
     console.error(e);
-    return json({error:"Unable to load vendor orders."},500);
+    return json({ error: "Unable to load vendor orders." }, 500);
   }
 }
-
-async function getVendorPhoto(request,env,id,index) {
-  const auth = adminError(request,env);
-  if(auth) return auth;
-
-  if(!env.DB || !env.VENDOR_PHOTOS) return json({error:"Storage unavailable."},503);
-  if(!/^VM-[0-9A-F]{8}$/.test(id) || !Number.isSafeInteger(index)) return json({error:"Invalid photo."},400);
-
+__name(listVendorOrders, "listVendorOrders");
+async function getVendorPhoto(request, env, id, index) {
+  const auth = adminError(request, env);
+  if (auth) return auth;
+  if (!env.DB || !env.VENDOR_PHOTOS) return json({ error: "Storage unavailable." }, 503);
+  if (!/^VM-[0-9A-F]{8}$/.test(id) || !Number.isSafeInteger(index)) return json({ error: "Invalid photo." }, 400);
   const row = await env.DB.prepare("SELECT photo_keys_json FROM vendor_orders WHERE id=?").bind(id).first();
-  if(!row) return json({error:"Order not found."},404);
-
+  if (!row) return json({ error: "Order not found." }, 404);
   const keys = JSON.parse(row.photo_keys_json);
-  if(index < 1 || index > keys.length) return json({error:"Photo not found."},404);
-
-  const object = await env.VENDOR_PHOTOS.get(keys[index-1]);
-  if(!object) return json({error:"Photo missing from storage."},404);
-
-  return new Response(object.body,{
-    headers:{
-      "Content-Type":object.httpMetadata?.contentType || "application/octet-stream",
-      "Cache-Control":"private, no-store",
-      "Content-Disposition":`attachment; filename="${id}-photo-${index}.${(keys[index-1].split('.').pop())}"`,
-      "X-Content-Type-Options":"nosniff"
+  if (index < 1 || index > keys.length) return json({ error: "Photo not found." }, 404);
+  const object = await env.VENDOR_PHOTOS.get(keys[index - 1]);
+  if (!object) return json({ error: "Photo missing from storage." }, 404);
+  return new Response(object.body, {
+    headers: {
+      "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
+      "Cache-Control": "private, no-store",
+      "Content-Disposition": `attachment; filename="${id}-photo-${index}.${keys[index - 1].split(".").pop()}"`,
+      "X-Content-Type-Options": "nosniff"
     }
   });
 }
-
-async function setVendorStatus(request,env,id) {
-  const auth=adminError(request,env);
-  if(auth)return auth;
-  if(!vendorOriginOK(request)) return json({error:"Invalid origin."},403);
-  if(!/^VM-[0-9A-F]{8}$/.test(id))return json({error:"Invalid order ID."},400);
-
-  const {status}=await request.json();
-  const transitions={
-    AWAITING_PAYMENT:["PAID"],
-    PAID:["IN_PROGRESS"],
-    IN_PROGRESS:["READY"],
-    READY:["PICKED_UP"]
+__name(getVendorPhoto, "getVendorPhoto");
+async function setVendorStatus(request, env, id) {
+  const auth = adminError(request, env);
+  if (auth) return auth;
+  if (!vendorOriginOK(request)) return json({ error: "Invalid origin." }, 403);
+  if (!/^VM-[0-9A-F]{8}$/.test(id)) return json({ error: "Invalid order ID." }, 400);
+  const { status } = await request.json();
+  const transitions = {
+    AWAITING_PAYMENT: ["PAID"],
+    PAID: ["IN_PROGRESS"],
+    IN_PROGRESS: ["READY"],
+    READY: ["PICKED_UP"]
   };
-
-  if(!["PAID","IN_PROGRESS","READY","PICKED_UP"].includes(status))return json({error:"Invalid status."},400);
-
-  const now=new Date().toISOString();
-  const row=await env.DB.prepare("SELECT status FROM vendor_orders WHERE id=?").bind(id).first();
-  if(!row)return json({error:"Order not found."},404);
-  if(!transitions[row.status]?.includes(status))return json({error:"Invalid status transition."},409);
-
-  const result=await env.DB.prepare(`UPDATE vendor_orders SET status=?,
+  if (!["PAID", "IN_PROGRESS", "READY", "PICKED_UP"].includes(status)) return json({ error: "Invalid status." }, 400);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const row = await env.DB.prepare("SELECT status FROM vendor_orders WHERE id=?").bind(id).first();
+  if (!row) return json({ error: "Order not found." }, 404);
+  if (!transitions[row.status]?.includes(status)) return json({ error: "Invalid status transition." }, 409);
+  const result = await env.DB.prepare(`UPDATE vendor_orders SET status=?,
     paid_at=CASE WHEN ?='PAID' THEN ? ELSE paid_at END,
     ready_at=CASE WHEN ?='READY' THEN ? ELSE ready_at END,
     picked_up_at=CASE WHEN ?='PICKED_UP' THEN ? ELSE picked_up_at END
-    WHERE id=? AND status=?`)
-    .bind(status,status,now,status,now,status,now,id,row.status).run();
-
-  if(result.meta?.changes!==1)return json({error:"Order changed; refresh and retry."},409);
-  return json({success:true,status});
+    WHERE id=? AND status=?`).bind(status, status, now, status, now, status, now, id, row.status).run();
+  if (result.meta?.changes !== 1) return json({ error: "Order changed; refresh and retry." }, 409);
+  return json({ success: true, status });
 }
-
-// ============================================
-// VENDOR EVENT ARCHIVE, HISTORY, DELETION
-// ============================================
-
+__name(setVendorStatus, "setVendorStatus");
 async function archiveVendorOrders(request, env) {
   const auth = adminError(request, env);
   if (auth) return auth;
-  if (!vendorOriginOK(request)) return json({error:"Invalid origin."},403);
-
+  if (!vendorOriginOK(request)) return json({ error: "Invalid origin." }, 403);
   try {
-    const now = new Date().toISOString();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
     const result = await env.DB.prepare(`UPDATE vendor_orders SET archived_at = ?
       WHERE status = 'PICKED_UP' AND archived_at IS NULL`).bind(now).run();
-
-    return json({success:true, archived:Number(result.meta?.changes || 0)});
-  } catch(e) {
-    console.error('Vendor archive failed',e);
-    return json({error:'Could not archive orders.'},500);
+    return json({ success: true, archived: Number(result.meta?.changes || 0) });
+  } catch (e) {
+    console.error("Vendor archive failed", e);
+    return json({ error: "Could not archive orders." }, 500);
   }
 }
-
+__name(archiveVendorOrders, "archiveVendorOrders");
 async function listArchivedVendorOrders(request, env) {
   const auth = adminError(request, env);
   if (auth) return auth;
-
   try {
     const result = await env.DB.prepare(`SELECT id,created_at,archived_at,customer_name,contact,notes,
       quantity,total,status,paid_at,ready_at,picked_up_at,photo_keys_json
       FROM vendor_orders WHERE archived_at IS NOT NULL ORDER BY archived_at DESC LIMIT 1000`).all();
-
-    return json((result.results||[]).map(r=>({
-      id:r.id,
-      createdAt:r.created_at,
-      archivedAt:r.archived_at,
-      name:r.customer_name,
-      contact:r.contact,
-      notes:r.notes,
-      quantity:r.quantity,
-      total:r.total,
-      status:r.status,
-      paidAt:r.paid_at,
-      readyAt:r.ready_at,
-      pickedUpAt:r.picked_up_at,
-      photoCount:JSON.parse(r.photo_keys_json||'[]').length
+    return json((result.results || []).map((r) => ({
+      id: r.id,
+      createdAt: r.created_at,
+      archivedAt: r.archived_at,
+      name: r.customer_name,
+      contact: r.contact,
+      notes: r.notes,
+      quantity: r.quantity,
+      total: r.total,
+      status: r.status,
+      paidAt: r.paid_at,
+      readyAt: r.ready_at,
+      pickedUpAt: r.picked_up_at,
+      photoCount: JSON.parse(r.photo_keys_json || "[]").length
     })));
-  } catch(e) {
-    console.error('Vendor history failed',e);
-    return json({error:'Could not load history.'},500);
+  } catch (e) {
+    console.error("Vendor history failed", e);
+    return json({ error: "Could not load history." }, 500);
   }
 }
-
-async function deleteArchivedVendorOrder(request,env,id) {
-  const auth=adminError(request,env);
-  if(auth)return auth;
-  if(!vendorOriginOK(request))return json({error:'Invalid origin.'},403);
-  if(!/^VM-[0-9A-F]{8}$/.test(id))return json({error:'Invalid order ID.'},400);
-
+__name(listArchivedVendorOrders, "listArchivedVendorOrders");
+async function deleteArchivedVendorOrder(request, env, id) {
+  const auth = adminError(request, env);
+  if (auth) return auth;
+  if (!vendorOriginOK(request)) return json({ error: "Invalid origin." }, 403);
+  if (!/^VM-[0-9A-F]{8}$/.test(id)) return json({ error: "Invalid order ID." }, 400);
   try {
-    const row=await env.DB.prepare(`SELECT photo_keys_json FROM vendor_orders
+    const row = await env.DB.prepare(`SELECT photo_keys_json FROM vendor_orders
       WHERE id=? AND archived_at IS NOT NULL AND status='PICKED_UP'`).bind(id).first();
-
-    if(!row)return json({error:'Only archived, picked-up orders can be deleted.'},409);
-
-    const keys=JSON.parse(row.photo_keys_json||'[]');
-
-    for(const key of keys) await env.VENDOR_PHOTOS.delete(key);
-
-    const deleted=await env.DB.prepare(`DELETE FROM vendor_orders WHERE id=? AND archived_at IS NOT NULL
+    if (!row) return json({ error: "Only archived, picked-up orders can be deleted." }, 409);
+    const keys = JSON.parse(row.photo_keys_json || "[]");
+    for (const key of keys) await env.VENDOR_PHOTOS.delete(key);
+    const deleted = await env.DB.prepare(`DELETE FROM vendor_orders WHERE id=? AND archived_at IS NOT NULL
       AND status='PICKED_UP'`).bind(id).run();
-
-    if(deleted.meta?.changes!==1)return json({error:'Order changed. Refresh and retry.'},409);
-
-    return json({success:true});
-
-  } catch(e) {
-    console.error('Vendor delete failed',e);
-    return json({error:'Could not delete order. Please retry.'},500);
+    if (deleted.meta?.changes !== 1) return json({ error: "Order changed. Refresh and retry." }, 409);
+    return json({ success: true });
+  } catch (e) {
+    console.error("Vendor delete failed", e);
+    return json({ error: "Could not delete order. Please retry." }, 500);
   }
 }
-
-// Invoked by a Cloudflare Cron Trigger (configure separately).
-// Only remove photos for orders at least 30 days old AND already picked up.
-// Keep basic order and sales details in D1 for bookkeeping.
-
+__name(deleteArchivedVendorOrder, "deleteArchivedVendorOrder");
 async function cleanupOldVendorPhotos(env) {
-  if(!env.DB || !env.VENDOR_PHOTOS)return;
-
-  const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
-
-  const result=await env.DB.prepare(`SELECT id,photo_keys_json FROM vendor_orders
+  if (!env.DB || !env.VENDOR_PHOTOS) return;
+  const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1e3).toISOString();
+  const result = await env.DB.prepare(`SELECT id,photo_keys_json FROM vendor_orders
     WHERE status='PICKED_UP' AND created_at < ? AND photo_keys_json != '[]'
     ORDER BY created_at ASC LIMIT 100`).bind(cutoff).all();
-
-  for(const row of result.results||[]) {
+  for (const row of result.results || []) {
     try {
-      const keys=JSON.parse(row.photo_keys_json||'[]');
-
-      for(const key of keys)await env.VENDOR_PHOTOS.delete(key);
-
+      const keys = JSON.parse(row.photo_keys_json || "[]");
+      for (const key of keys) await env.VENDOR_PHOTOS.delete(key);
       await env.DB.prepare(`UPDATE vendor_orders SET photo_keys_json='[]'
-        WHERE id=? AND status='PICKED_UP' AND photo_keys_json=?`)
-        .bind(row.id,row.photo_keys_json).run();
-
-    } catch(e) {
-      console.error('Vendor photo cleanup failed',row.id,e);
+        WHERE id=? AND status='PICKED_UP' AND photo_keys_json=?`).bind(row.id, row.photo_keys_json).run();
+    } catch (e) {
+      console.error("Vendor photo cleanup failed", row.id, e);
     }
   }
 }
+__name(cleanupOldVendorPhotos, "cleanupOldVendorPhotos");
 async function manualOrderAction(request, env, id, action) {
-  const auth = adminError(request, env); if (auth) return auth;
+  const auth = adminError(request, env);
+  if (auth) return auth;
   const body = await request.json().catch(() => ({}));
-  const method = String(body.paymentMethod || '');
-  const reference = String(body.reference || '').trim().slice(0,200);
-  if (!reference || (action === 'manual-paid' && !['Cash App','Venmo','Cash','Other'].includes(method))) return json({error:'Payment method and reference are required.'},400);
-  const order = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();
-  if (!order || order.status !== 'PENDING' || !order.paypal_order_id) return json({error:'Only pending orders can be closed.'},409);
-  if (action === 'manual-paid' && Number(body.amount) !== Number(order.total)) return json({error:'Received amount must match the order total.'},400);
+  const method = String(body.paymentMethod || "");
+  const reference = String(body.reference || "").trim().slice(0, 200);
+  if (!reference || action === "manual-paid" && !["Cash App", "Venmo", "Cash", "Other"].includes(method)) return json({ error: "Payment method and reference are required." }, 400);
+  const order = await env.DB.prepare("SELECT * FROM orders WHERE id = ?").bind(id).first();
+  if (!order || order.status !== "PENDING" || !order.paypal_order_id) return json({ error: "Only pending orders can be closed." }, 409);
+  if (action === "manual-paid" && Number(body.amount) !== Number(order.total)) return json({ error: "Received amount must match the order total." }, 400);
   const lock = await env.DB.prepare("INSERT OR IGNORE INTO order_payment_locks (paypal_order_id, kind) VALUES (?, 'review')").bind(order.paypal_order_id).run();
-  if (lock.meta?.changes !== 1) return json({error:'Order already locked or closed.'},409);
+  if (lock.meta?.changes !== 1) return json({ error: "Order already locked or closed." }, 409);
   try {
     const token = await getPayPalAccessToken(env);
-    const response = await fetch(`${getPayPalBaseUrl(env)}/v2/checkout/orders/${encodeURIComponent(order.paypal_order_id)}`, {headers:{Authorization:`Bearer ${token}`}});
-    if (!response.ok) return json({error:'Cannot verify PayPal. No changes made.'},502);
+    const response = await fetch(`${getPayPalBaseUrl(env)}/v2/checkout/orders/${encodeURIComponent(order.paypal_order_id)}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) return json({ error: "Cannot verify PayPal. No changes made." }, 502);
     const pp = await response.json();
-    if (!['CREATED','APPROVED','PAYER_ACTION_REQUIRED','VOIDED'].includes(pp.status) || (pp.purchase_units || []).some(u => (u.payments?.captures || []).length || (u.payments?.authorizations || []).length)) return json({error:'PayPal has payment evidence or an uncertain status. Review before closing.'},409);
-    const fresh = await env.DB.prepare('SELECT status, paid_at, paypal_capture_json FROM orders WHERE id = ?').bind(id).first();
-    if (!fresh || fresh.status !== 'PENDING' || fresh.paid_at || fresh.paypal_capture_json) return json({error:'Order has changed or contains payment evidence.'},409);
-    if (action === 'duplicate') {
-      const keeper = await env.DB.prepare("SELECT id FROM orders WHERE paypal_order_id = ? AND id != ? AND status = 'PAID'").bind(reference,id).first();
-      if (!keeper) return json({error:'Enter the PayPal order number of the paid order you are keeping.'},400);
+    if (!["CREATED", "APPROVED", "PAYER_ACTION_REQUIRED", "VOIDED"].includes(pp.status) || (pp.purchase_units || []).some((u) => (u.payments?.captures || []).length || (u.payments?.authorizations || []).length)) return json({ error: "PayPal has payment evidence or an uncertain status. Review before closing." }, 409);
+    const fresh = await env.DB.prepare("SELECT status, paid_at, paypal_capture_json FROM orders WHERE id = ?").bind(id).first();
+    if (!fresh || fresh.status !== "PENDING" || fresh.paid_at || fresh.paypal_capture_json) return json({ error: "Order has changed or contains payment evidence." }, 409);
+    if (action === "duplicate") {
+      const keeper = await env.DB.prepare("SELECT id FROM orders WHERE paypal_order_id = ? AND id != ? AND status = 'PAID'").bind(reference, id).first();
+      if (!keeper) return json({ error: "Enter the PayPal order number of the paid order you are keeping." }, 400);
     }
-    const now = new Date().toISOString();
-    const statements = [env.DB.prepare("UPDATE order_payment_locks SET kind=?, payment_method=?, reference=?, recorded_at=? WHERE paypal_order_id=? AND kind='review'").bind(action,method,reference,now,order.paypal_order_id)];
-    if (action === 'manual-paid') statements.push(env.DB.prepare("UPDATE orders SET status='PAID', paid_at=? WHERE id=? AND status='PENDING'").bind(now,id));
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const statements = [env.DB.prepare("UPDATE order_payment_locks SET kind=?, payment_method=?, reference=?, recorded_at=? WHERE paypal_order_id=? AND kind='review'").bind(action, method, reference, now, order.paypal_order_id)];
+    if (action === "manual-paid") statements.push(env.DB.prepare("UPDATE orders SET status='PAID', paid_at=? WHERE id=? AND status='PENDING'").bind(now, id));
     await env.DB.batch(statements);
-    if (action === 'manual-paid' && order.discount_code === 'BLACKFRIDAY') await awardBlackFriday(env,order.paypal_order_id);
-    return json({success:true});
-  } catch (error) { console.error('Manual order update failed',error); return json({error:'Update could not be confirmed. Refresh before retrying.'},500); }
-  finally { await env.DB.prepare("DELETE FROM order_payment_locks WHERE paypal_order_id=? AND kind='review'").bind(order.paypal_order_id).run(); }
+    if (action === "manual-paid" && order.discount_code === "BLACKFRIDAY") await awardBlackFriday(env, order.paypal_order_id);
+    return json({ success: true });
+  } catch (error) {
+    console.error("Manual order update failed", error);
+    return json({ error: "Update could not be confirmed. Refresh before retrying." }, 500);
+  } finally {
+    await env.DB.prepare("DELETE FROM order_payment_locks WHERE paypal_order_id=? AND kind='review'").bind(order.paypal_order_id).run();
+  }
 }
+__name(manualOrderAction, "manualOrderAction");
+export {
+  worker_default as default
+};
+//# sourceMappingURL=worker.js.map
