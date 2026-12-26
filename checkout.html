@@ -1286,7 +1286,7 @@ function renderOrder() {
     if (cart.some(item => item.sku === "CUSTOM-KEYCHAIN")) {
       const note = document.createElement("p");
       note.className = "hint";
-      note.textContent = "Keychain bundles ship in their own small box. Live shipping rates are calculated at checkout; for arranged local pickup, apply PICKUP.";
+      note.textContent = "Magnets and keychains ship together when they fit in one box. Larger orders may require separate packages. Live shipping rates are calculated at checkout; for arranged local pickup, apply PICKUP.";
       list.appendChild(note);
     }
     document.getElementById("shippingLabel").textContent = appliedPromoCode === "PICKUP" ? "Local pickup / delivery" : "Shipping";
@@ -1759,12 +1759,4 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById(id).addEventListener("change", () => {
         clearTimeout(shippingQuoteTimer);
         refreshLiveShipping();
-      });
-    }
-    loadPayPal();
-  }
-});
-</script>
-
-</body>
-</html>
+      })
