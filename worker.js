@@ -149,25 +149,7 @@ function validQuantity(value, max = 500) {
   return Number.isSafeInteger(number) && number >= 1 && number <= max ? number : null;
 }
 __name(validQuantity, "validQuantity");
-function calculateMerchandiseTotal(quantity) {
-  quantity = Number(quantity) || 0;
-  if (quantity <= 0) return 0;
-  let total = 0;
-  const bundlesOf9 = Math.floor(quantity / 9);
-  quantity %= 9;
-  total += bundlesOf9 * 24;
-  if (quantity >= 6) {
-    total += 18;
-    quantity -= 6;
-  }
-  if (quantity >= 3) {
-    total += 9;
-    quantity -= 3;
-  }
-  total += quantity * 3;
-  return Number(total.toFixed(2));
-}
-__name(calculateMerchandiseTotal, "calculateMerchandiseTotal");
+var SPECIALTY_NAME_PRICES = Object.freeze({ 1: 5, 3: 12, 6: 24, 9: 33, 12: 42, 18: 60 });
 function calculateReadyMadeTotal(quantity) {
   const count = Number(quantity);
   if (!Number.isSafeInteger(count) || count < 0) throw Error("Invalid magnet quantity.");
@@ -319,15 +301,15 @@ function priceCart(items) {
       saveDateTotal += clean.lineTotal;
     } else if (sku === "SPECIAL-WESTERN") {
       clean.type = "specialty";
-      clean.lineTotal = quantity * 20;
+      clean.lineTotal = quantity * 24;
       specialtyTotal += clean.lineTotal;
     } else if (sku === "SPECIAL-ALPHABET") {
       clean.type = "specialty";
-      clean.lineTotal = quantity * 120;
+      clean.lineTotal = quantity * 160;
       specialtyTotal += clean.lineTotal;
     } else if (sku === "SPECIAL-CUSTOM-NAME") {
-      const magnetCount = validQuantity(item.magnetCount, 9);
-      if (![1, 3, 6, 9].includes(magnetCount)) {
+      const magnetCount = validQuantity(item.magnetCount, 18);
+      if (!Object.prototype.hasOwnProperty.call(SPECIALTY_NAME_PRICES, magnetCount)) {
         throw new Error("Invalid personalized magnet bundle size.");
       }
       clean.type = "specialty";
@@ -338,7 +320,7 @@ function priceCart(items) {
       clean.color = String(
         item.color || item.selectedColor || ""
       ).slice(0, 100);
-      clean.lineTotal = quantity * calculateMerchandiseTotal(magnetCount);
+      clean.lineTotal = quantity * SPECIALTY_NAME_PRICES[magnetCount];
       specialtyTotal += clean.lineTotal;
     } else if (type === "custom" && sku === "CUSTOM-PHOTO") {
       clean.lineTotal = calculateCustomPhotoTotal(quantity);
@@ -419,8 +401,8 @@ function shippingParcelList(items) {
         addBox(17);
       }
     } else if (sku === "SPECIAL-CUSTOM-NAME") {
-      const count = validQuantity(item.magnetCount, 9);
-      if (![1, 3, 6, 9].includes(count)) {
+      const count = validQuantity(item.magnetCount, 18);
+      if (!Object.prototype.hasOwnProperty.call(SPECIALTY_NAME_PRICES, count)) {
         throw new Error("Invalid custom name magnet count.");
       }
       looseMagnets += qty * count;
