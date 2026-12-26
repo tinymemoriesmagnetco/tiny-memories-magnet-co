@@ -807,6 +807,20 @@ nav { padding-top: 13px; padding-bottom: 13px; }
   mask-image: radial-gradient(ellipse 70% 76% at center, #000 55%, rgba(0,0,0,.95) 68%, transparent 100%);
 }
 </style>
+<style>
+.review-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;max-width:1120px;margin:26px auto;text-align:left}
+.review-card{background:#fffdf9;border:1px solid #dcded2;border-radius:18px;padding:24px;box-shadow:0 5px 20px #35452d0a;min-width:0}
+.review-card .review-rating{color:#956258;font-weight:bold;font-size:15px;margin:0 0 12px;letter-spacing:.03em}
+.review-card .review-quote{font:inherit;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 20px;color:#44483d}
+.review-card .review-name{font-weight:bold;color:#52664d;margin:0;overflow-wrap:anywhere}
+.review-card .review-source{font-size:12px;color:#666a60;margin:5px 0 0}
+@media(max-width:760px){.review-grid{grid-template-columns:1fr}}
+
+#customer-reviews{padding:64px 6%;background:#f2f3eb;text-align:center}
+#customer-reviews .review-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:24px}
+#customer-reviews .review-status{color:#52664d;margin:20px auto;max-width:680px}
+#customer-reviews .review-actions a{display:inline-block}
+</style>
 </head>
 <body>
 <header>
@@ -822,6 +836,7 @@ nav { padding-top: 13px; padding-bottom: 13px; }
       Specialty Group Magnets
     </a>
 <a href="save-the-date-magnets.html">Save the Date Magnets</a>
+<a href="reviews.html">Reviews</a>
 <a href="#about">About</a>
 <a href="#signup" id="openSignupLink">Join &amp; Save</a>
 </nav>
@@ -841,7 +856,14 @@ nav { padding-top: 13px; padding-bottom: 13px; }
     Every keepsake is made with care,
     creativity, and a whole lot of heart.
   </p>
-</section><section class="trust-section"><div><span class="trust-icon">♡</span><h3>Made with care</h3><p>Thoughtfully handmade keepsakes, not mass-produced memories.</p></div><div><span class="trust-icon">✿</span><h3>Personal to you</h3><p>Celebrate your people, pets, milestones, and everyday joys.</p></div><div><span class="trust-icon">✉</span><h3>Questions? We're here.</h3><p>Reach out directly for help with your order or custom photos.</p></div></section><section class="faq" id="faq"><p class="eyebrow center">Good to know</p><h2 class="section-title">Frequently Asked Questions</h2><details><summary>Can I use pictures of my pets or family?</summary><p>Absolutely! Your favorite family photos, pet portraits, and personal moments make wonderful custom magnets.</p></details><details><summary>How do I order custom photo magnets?</summary><p>Visit our Custom Photo Magnets page, select your options, and upload your pictures as part of your order.</p></details><details><summary>Where can I ask about an order?</summary><p>Email <a href="mailto:tinymemoriesmagnetco@outlook.com">tinymemoriesmagnetco@outlook.com</a> and we'll be happy to help.</p></details></section><section class="signup-banner" id="signup"><div><p class="eyebrow">A little thank-you from us</p><h2>Join the Tiny Memories family ♡</h2><p>Get updates on new designs and special offers. First-time customers can save 10% on a magnet order of $20 or more with code <strong>TINY10</strong> (maximum $5 off).</p></div><button class="button" id="openSignupBanner" type="button">Join &amp; Save 10%</button></section>
+</section><section class="trust-section"><div><span class="trust-icon">♡</span><h3>Made with care</h3><p>Thoughtfully handmade keepsakes, not mass-produced memories.</p></div><div><span class="trust-icon">✿</span><h3>Personal to you</h3><p>Celebrate your people, pets, milestones, and everyday joys.</p></div><div><span class="trust-icon">✉</span><h3>Questions? We're here.</h3><p>Reach out directly for help with your order or custom photos.</p></div></section><section class="faq" id="faq"><p class="eyebrow center">Good to know</p><h2 class="section-title">Frequently Asked Questions</h2><details><summary>Can I use pictures of my pets or family?</summary><p>Absolutely! Your favorite family photos, pet portraits, and personal moments make wonderful custom magnets.</p></details><details><summary>How do I order custom photo magnets?</summary><p>Visit our Custom Photo Magnets page, select your options, and upload your pictures as part of your order.</p></details><details><summary>Where can I ask about an order?</summary><p>Email <a href="mailto:tinymemoriesmagnetco@outlook.com">tinymemoriesmagnetco@outlook.com</a> and we'll be happy to help.</p></details></section><section id="customer-reviews" aria-labelledby="reviewsTitle">
+<h2 class="section-title" id="reviewsTitle">Customer Love ♡</h2>
+<p class="section-intro">Little keepsakes, meaningful memories. Hear what our customers have to say.</p>
+<div id="homeReviewList" class="review-grid"></div>
+<p id="homeReviewStatus" class="review-status" role="status">Loading customer reviews…</p>
+<div class="review-actions"><a class="button button-outline" href="reviews.html">Read All Reviews</a><a class="button" href="reviews.html#leave-review">Leave a Review</a></div>
+</section>
+<section class="signup-banner" id="signup"><div><p class="eyebrow">A little thank-you from us</p><h2>Join the Tiny Memories family ♡</h2><p>Get updates on new designs and special offers. First-time customers can save 10% on a magnet order of $20 or more with code <strong>TINY10</strong> (maximum $5 off).</p></div><button class="button" id="openSignupBanner" type="button">Join &amp; Save 10%</button></section>
 <!-- SOCIAL MEDIA -->
 <section class="connect" id="connect">
 <h2>Let's Stay Connected ♡</h2>
@@ -1058,5 +1080,21 @@ nav { padding-top: 13px; padding-bottom: 13px; }
   });
 })();
 </script>
-<script>document.getElementById("openSignupBanner").addEventListener("click",function(){document.getElementById("openSignupLink").click();});</script></body>
+<script>document.getElementById("openSignupBanner").addEventListener("click",function(){document.getElementById("openSignupLink").click();});</script><script>
+(()=>{
+function reviewCard(r){
+  const card=document.createElement('article');card.className='review-card';
+  const rating=document.createElement('p');rating.className='review-rating';
+  if(r.source==='facebook'){rating.textContent='♡ Facebook recommendation';}
+  else{const n=Number(r.rating);rating.textContent='★'.repeat(n)+'☆'.repeat(5-n);rating.setAttribute('aria-label',n+' out of 5 stars');}
+  const quote=document.createElement('p');quote.className='review-quote';quote.textContent=r.body;
+  const name=document.createElement('p');name.className='review-name';name.textContent='— '+r.firstName;
+  const source=document.createElement('p');source.className='review-source';source.textContent=r.source==='facebook'?'From our Facebook page':'Website review';
+  card.append(rating,quote,name,source);return card;
+}
+
+const list=document.getElementById('homeReviewList'),status=document.getElementById('homeReviewStatus');
+(async()=>{try{const response=await fetch('/api/reviews?limit=3',{cache:'no-store'});if(!response.ok)throw Error();const data=await response.json();for(const review of data.reviews)list.append(reviewCard(review));status.textContent=data.reviews.length?'':'Be the first to share your Tiny Memories experience.';}catch{status.textContent='Visit our reviews page to read or share your experience.';}})();
+})();
+</script></body>
 </html>
