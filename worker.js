@@ -168,6 +168,20 @@ function calculateMerchandiseTotal(quantity) {
   return Number(total.toFixed(2));
 }
 __name(calculateMerchandiseTotal, "calculateMerchandiseTotal");
+function calculateReadyMadeTotal(quantity) {
+  const count = Number(quantity);
+  if (!Number.isSafeInteger(count) || count < 0) throw Error("Invalid magnet quantity.");
+  const tiers = [[1,5],[3,12],[6,24],[9,33],[12,42],[18,60]];
+  const best = [0];
+  for (let i = 1; i <= count; i++) {
+    best[i] = Infinity;
+    for (const [size, price] of tiers) {
+      if (size <= i) best[i] = Math.min(best[i], best[i-size] + price);
+    }
+  }
+  return best[count];
+}
+__name(calculateReadyMadeTotal, "calculateReadyMadeTotal");
 // Website custom photo magnet prices. Ready-made and vendor prices remain separate.
 var CUSTOM_PHOTO_PRICES = Object.freeze({ 1: 5, 3: 12, 6: 24, 9: 33, 12: 42, 18: 60 });
 var MAX_ORDER_ITEMS_BYTES = 1_750_000;
@@ -341,7 +355,7 @@ function priceCart(items) {
       customPhotoTotal += clean.lineTotal;
     } else if ((type === "handmade" || type === "seasonal" || sku.startsWith("SEA-")) && /^(?:MAG|SEA)-[A-Z0-9-]+$/.test(sku)) {
       handmadeQuantity += quantity;
-      clean.lineTotal = quantity * 3;
+      clean.lineTotal = quantity * 5;
     } else {
       throw new Error(
         "Unrecognized product in cart: " + sku
@@ -354,7 +368,7 @@ function priceCart(items) {
   if (new TextEncoder().encode(JSON.stringify(cleanItems)).byteLength > MAX_ORDER_ITEMS_BYTES) {
     throw new Error("Your cart photos are too large to save safely. Remove and recreate the custom bundles using the current photo editor, or place separate orders.");
   }
-  const merchandiseTotal = calculateMerchandiseTotal(handmadeQuantity) + customPhotoTotal + specialtyTotal + saveDateTotal;
+  const merchandiseTotal = calculateReadyMadeTotal(handmadeQuantity) + customPhotoTotal + specialtyTotal + saveDateTotal;
   return {
     cleanItems,
     totalQuantity,
