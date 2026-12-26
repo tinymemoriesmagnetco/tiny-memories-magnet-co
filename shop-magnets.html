@@ -680,6 +680,7 @@ function getCustomTotal() {
     const sku = String(item.sku || "").trim().toUpperCase();
     let price;
     if (sku === "CUSTOM-PHOTO") price = custom[quantity];
+    else if (sku === "CUSTOM-KEYCHAIN") price = ({1:8,2:14,3:18})[quantity];
     else if (sku === "SPECIAL-WESTERN") price = 24 * quantity;
     else if (sku === "SPECIAL-ALPHABET") price = 160 * quantity;
     else if (sku === "SPECIAL-CUSTOM-NAME") price = names[Number(item.magnetCount)] * quantity;
@@ -898,7 +899,7 @@ function updateCartUI() {
 
     const count = document.createElement("div");
     count.className = "cart-item-price";
-    count.textContent = item.quantity + " magnet(s)";
+    count.textContent = item.quantity + (item.sku === "CUSTOM-KEYCHAIN" ? " keychain(s)" : " magnet(s)");
 
     wrapper.append(name,sku,count);
 
