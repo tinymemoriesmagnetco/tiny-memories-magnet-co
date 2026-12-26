@@ -671,15 +671,17 @@ function calculateShipping(cart) {
 const SAVE_DATE_PRICES = {50:125,75:172.5,100:200,150:270,200:320};
 
 const SET_PRICES = {
-  "SPECIAL-WESTERN": 20,
-  "SPECIAL-ALPHABET": 120
+  "SPECIAL-WESTERN": 24,
+  "SPECIAL-ALPHABET": 160
 };
 
 const NAME_PRICES = {
-  1: 3,
-  3: 9,
-  6: 18,
-  9: 24
+  1: 5,
+  3: 12,
+  6: 24,
+  9: 33,
+  12: 42,
+  18: 60
 };
 
 let checkoutBusy = false;
@@ -832,16 +834,16 @@ function cartPricing(cart) {
       }
       saveDateTotal += SAVE_DATE_PRICES[quantity];
     } else if (sku === "SPECIAL-WESTERN") {
-      specialtyTotal += 20 * quantity;
+      specialtyTotal += SET_PRICES[sku] * quantity;
 
     } else if (sku === "SPECIAL-ALPHABET") {
-      specialtyTotal += 120 * quantity;
+      specialtyTotal += SET_PRICES[sku] * quantity;
 
     } else if (sku === "SPECIAL-CUSTOM-NAME") {
       const count = Number(item.magnetCount);
 
       if (
-        ![1, 3, 6, 9].includes(count) ||
+        !Object.prototype.hasOwnProperty.call(NAME_PRICES, count) ||
         !String(
           item.personalizedName ||
           item.customName ||
