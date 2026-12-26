@@ -4,14 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Custom Photo Magnets | Personalized Picture Magnets | Tiny Memories Magnet Co.</title>
-    <meta name="description" content="Create personalized photo magnets from your favorite family, pet, and special memories. Upload pictures online and shop custom magnet bundles starting at $3.">
+    <meta name="description" content="Create personalized photo magnets from your favorite family, pet, and special memories. Upload pictures online and shop custom magnet bundles starting at $5.">
 
     <link rel="canonical" href="https://tinymemoriesmagnetco.com/custom-magnets">
     <meta name="robots" content="index, follow">
     <meta property="og:type" content="product">
     <meta property="og:site_name" content="Tiny Memories Magnet Co.">
     <meta property="og:title" content="Custom Photo Magnets | Tiny Memories Magnet Co.">
-    <meta property="og:description" content="Turn your favorite photos into personalized magnets. Upload your pictures and choose a bundle starting at $3.">
+    <meta property="og:description" content="Turn your favorite photos into personalized magnets. Upload your pictures and choose a bundle starting at $5.">
     <meta property="og:url" content="https://tinymemoriesmagnetco.com/custom-magnets">
     <meta name="twitter:card" content="summary">
     <script type="application/ld+json">
@@ -492,6 +492,19 @@
         .primary-button { min-width:250px; }
         .primary-button:focus-visible,.upload-button:focus-visible { outline:3px solid var(--sage); outline-offset:3px; }
         @media(max-width:600px) { .steps-bar {grid-template-columns:1fr;} .button-row {justify-content:stretch;} .primary-button {width:100%;} .photo-grid {grid-template-columns:repeat(2,minmax(0,1fr));} }
+        .quantity-options { grid-template-columns: repeat(3, minmax(0,1fr)); }
+        .photo-grid { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); }
+        .photo-item canvas { width:100%; height:auto; aspect-ratio:1; display:block; border-radius:9px; background:#fff; }
+        .photo-controls { display:grid; gap:7px; margin-top:8px; font-size:12px; }
+        .rotate-row { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+        .photo-controls button { font:inherit; font-weight:bold; padding:8px 4px; min-height:36px; border:1px solid var(--border); border-radius:7px; background:var(--white); color:var(--charcoal); cursor:pointer; }
+        .photo-controls button:hover { border-color:var(--rose); }
+        .photo-controls button:focus-visible,.photo-controls input:focus-visible { outline:2px solid var(--sage); outline-offset:2px; }
+        .photo-controls label { display:block; }
+        .photo-controls input[type="range"] { display:block; width:100%; margin:1px 0 0; accent-color:var(--sage); }
+        nav { flex-wrap:wrap; justify-content:center; }
+        @media(max-width:600px) { .quantity-options {grid-template-columns:repeat(2,minmax(0,1fr));} .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;} }
+        @media(max-width:390px) { .photo-grid{grid-template-columns:1fr;} }
     </style>
 </head>
 
@@ -507,6 +520,7 @@
             <a href="index.html">Home</a>
             <a href="custom-magnets.html">Custom Photo Magnets</a>
             <a href="shop-magnets.html">Shop Magnets</a>
+            <a href="custom-keychains.html">Custom Photo Keychains</a>
             <a href="index.html#about">About</a>
             <a href="checkout.html" class="cart-link">
                 Cart (<span id="cartCount">0</span>)
@@ -540,7 +554,7 @@
                 <input type="radio" id="qty1" name="quantity" value="1">
                 <label for="qty1">
                     <span class="quantity-number">1</span>
-                    <span class="quantity-price">$3</span>
+                    <span class="quantity-price">$5</span>
                 </label>
             </div>
 
@@ -548,7 +562,7 @@
                 <input type="radio" id="qty3" name="quantity" value="3" checked>
                 <label for="qty3">
                     <span class="quantity-number">3</span>
-                    <span class="quantity-price">$9</span>
+                    <span class="quantity-price">$12</span>
                 </label>
             </div>
 
@@ -556,7 +570,7 @@
                 <input type="radio" id="qty6" name="quantity" value="6">
                 <label for="qty6">
                     <span class="quantity-number">6</span>
-                    <span class="quantity-price">$18</span>
+                    <span class="quantity-price">$24</span>
                 </label>
             </div>
 
@@ -564,7 +578,23 @@
                 <input type="radio" id="qty9" name="quantity" value="9">
                 <label for="qty9">
                     <span class="quantity-number">9</span>
-                    <span class="quantity-price">$24</span>
+                    <span class="quantity-price">$33</span>
+                </label>
+            </div>
+
+            <div class="quantity-option">
+                <input type="radio" id="qty12" name="quantity" value="12">
+                <label for="qty12">
+                    <span class="quantity-number">12</span>
+                    <span class="quantity-price">$42</span>
+                </label>
+            </div>
+
+            <div class="quantity-option">
+                <input type="radio" id="qty18" name="quantity" value="18">
+                <label for="qty18">
+                    <span class="quantity-number">18</span>
+                    <span class="quantity-price">$60</span>
                 </label>
             </div>
 
@@ -580,7 +610,7 @@
     <section class="card">
         <h2>2. Upload your photos</h2>
         <p class="help-text">
-            Upload one photo for each magnet. You can select multiple photos at once.
+            Upload one photo for each magnet. You can select multiple photos at once, then rotate, zoom, or reposition each photo in its square preview.
         </p>
 
         <div class="upload-area" id="uploadArea">
@@ -629,8 +659,7 @@
 
         <div class="notice">
             <strong>Tip:</strong>
-            If you have a specific crop, person, pet, or part of the photo you'd like
-            emphasized, tell us here.
+            Use the photo controls above to adjust your crop. Keep important faces and details away from the edges to allow for the magnet wrap.
         </div>
     </section>
 
@@ -679,12 +708,12 @@
 
             <div class="summary-row">
                 <span>Magnet subtotal</span>
-                <strong id="summaryPrice">$9.00</strong>
+                <strong id="summaryPrice">$12.00</strong>
             </div>
 
             <div class="summary-total summary-row">
                 <span>Subtotal</span>
-                <strong id="summaryTotal">$9.00</strong>
+                <strong id="summaryTotal">$12.00</strong>
             </div>
         </div>
 
@@ -707,7 +736,7 @@
 <footer>
     <p><strong>Tiny Memories Magnet Co.</strong></p>
     <p>Little magnets. Big feelings.</p>
-    <p class="footer-small">© 2026 Tiny Memories Magnet Co.</p>
+    <p class="footer-small">© 2027 Tiny Memories Magnet Co.</p>
 </footer>
 
 <script>
@@ -727,6 +756,7 @@
     const CART_KEY = "tinyMemoriesCart";
 
     let selectedPhotos = [];
+    let processingPhotos = false;
 
     const photoInput = document.getElementById("photoInput");
     const photoGrid = document.getElementById("photoGrid");
@@ -746,28 +776,10 @@
         return selected ? Number(selected.value) : 3;
     }
 
+    const BUNDLE_PRICES = Object.freeze({1:5, 3:12, 6:24, 9:33, 12:42, 18:60});
+
     function getBundlePrice(quantity) {
-        let remaining = Number(quantity);
-        let total = 0;
-
-        while (remaining >= 9) {
-            total += 24;
-            remaining -= 9;
-        }
-
-        if (remaining >= 6) {
-            total += 18;
-            remaining -= 6;
-        }
-
-        if (remaining >= 3) {
-            total += 9;
-            remaining -= 3;
-        }
-
-        total += remaining * 3;
-
-        return total;
+        return BUNDLE_PRICES[Number(quantity)];
     }
 
     function updateSummary() {
@@ -854,6 +866,11 @@
             return;
         }
 
+        if (processingPhotos) return;
+        processingPhotos = true;
+        document.getElementById("addToCartButton").disabled = true;
+        photoInput.disabled = true;
+        quantityInputs.forEach(input => input.disabled = true);
         const filesToAdd = files.slice(0, availableSlots);
 
         if (files.length > availableSlots) {
@@ -872,9 +889,14 @@
                 if (file.size > 20 * 1024 * 1024) throw new Error("Image larger than 20 MB");
                 const compressed = await compressImage(file);
 
+                const image = await loadPhoto(compressed);
                 selectedPhotos.push({
                     name: file.name,
-                    dataUrl: compressed
+                    image,
+                    rotation: 0,
+                    zoom: 1,
+                    x: 0,
+                    y: 0
                 });
 
             } catch (error) {
@@ -886,6 +908,10 @@
             }
         }
 
+        processingPhotos = false;
+        document.getElementById("addToCartButton").disabled = false;
+        photoInput.disabled = false;
+        quantityInputs.forEach(input => input.disabled = false);
         renderPhotos();
 
         /*
@@ -959,37 +985,127 @@
         });
     }
 
+    function loadPhoto(dataUrl) {
+        return new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = reject;
+            image.src = dataUrl;
+        });
+    }
+
+    // Preview and saved image use the same square crop and rotation.
+    function drawPhoto(photo, canvas) {
+        const ctx = canvas.getContext("2d");
+        const size = canvas.width;
+        const image = photo.image;
+        const w = image.naturalWidth;
+        const h = image.naturalHeight;
+        const swapped = Math.abs(photo.rotation % 180) === 90;
+        const rw = swapped ? h : w;
+        const rh = swapped ? w : h;
+        const scale = Math.max(size / rw, size / rh) * photo.zoom;
+        const dx = (rw * scale - size) / 2 * photo.x;
+        const dy = (rh * scale - size) / 2 * photo.y;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
+        ctx.translate(size / 2 + dx, size / 2 + dy);
+        ctx.rotate(photo.rotation * Math.PI / 180);
+        ctx.drawImage(image, -w * scale / 2, -h * scale / 2, w * scale, h * scale);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+
+    function exportPhoto(photo) {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1000;
+        drawPhoto(photo, canvas);
+        // Keep large bundles practical within the existing browser-cart storage.
+        let dataUrl;
+        for (const quality of [0.84, 0.76, 0.68, 0.60]) {
+            dataUrl = canvas.toDataURL("image/jpeg", quality);
+            if (dataUrl.length <= 175000) break;
+        }
+        return { name: photo.name, dataUrl };
+    }
+
     function renderPhotos() {
         photoGrid.innerHTML = "";
 
         selectedPhotos.forEach((photo, index) => {
             const item = document.createElement("div");
             item.className = "photo-item";
-
-            const img = document.createElement("img");
-            img.src = photo.dataUrl;
-            img.alt = "Custom photo " + (index + 1);
+            const preview = document.createElement("canvas");
+            preview.width = preview.height = 300;
+            preview.setAttribute("role", "img");
+            preview.setAttribute("aria-label", "Square magnet preview for photo " + (index + 1));
+            const redraw = () => drawPhoto(photo, preview);
+            redraw();
 
             const removeButton = document.createElement("button");
             removeButton.type = "button";
             removeButton.className = "remove-photo";
-            removeButton.innerHTML = "×";
-            removeButton.title = "Remove photo";
-
-            removeButton.addEventListener("click", function() {
+            removeButton.textContent = "×";
+            removeButton.setAttribute("aria-label", "Remove photo " + (index + 1));
+            removeButton.addEventListener("click", () => {
+                if (processingPhotos) return;
                 selectedPhotos.splice(index, 1);
                 renderPhotos();
             });
 
             const number = document.createElement("div");
             number.className = "photo-number";
-            number.textContent =
-                "Photo " + (index + 1);
+            number.textContent = "Photo " + (index + 1);
+            const controls = document.createElement("div");
+            controls.className = "photo-controls";
 
-            item.appendChild(img);
-            item.appendChild(removeButton);
-            item.appendChild(number);
+            function makeButton(label, action) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = label;
+                button.addEventListener("click", action);
+                return button;
+            }
+            const rotate = delta => {
+                photo.rotation = (photo.rotation + delta + 360) % 360;
+                photo.x = photo.y = 0;
+                horizontal.value = vertical.value = 0;
+                redraw();
+            };
+            const rotateRow = document.createElement("div");
+            rotateRow.className = "rotate-row";
+            rotateRow.append(makeButton("↶ Left", () => rotate(-90)), makeButton("↷ Right", () => rotate(90)));
+            controls.append(rotateRow);
 
+            function slider(label, min, max, step, key) {
+                const wrapper = document.createElement("label");
+                wrapper.textContent = label;
+                const input = document.createElement("input");
+                input.type = "range";
+                input.min = min;
+                input.max = max;
+                input.step = step;
+                input.value = photo[key];
+                input.addEventListener("input", () => {
+                    photo[key] = Number(input.value);
+                    redraw();
+                });
+                wrapper.append(input);
+                controls.append(wrapper);
+                return input;
+            }
+            const zoom = slider("Zoom", 1, 3, 0.05, "zoom");
+            const horizontal = slider("Left / right", -1, 1, 0.05, "x");
+            const vertical = slider("Up / down", -1, 1, 0.05, "y");
+            controls.append(makeButton("Reset photo", () => {
+                photo.rotation = 0;
+                photo.zoom = 1;
+                photo.x = photo.y = 0;
+                zoom.value = 1;
+                horizontal.value = vertical.value = 0;
+                redraw();
+            }));
+            item.append(preview, removeButton, number, controls);
             photoGrid.appendChild(item);
         });
 
@@ -1062,6 +1178,7 @@
     }
 
     function addCustomToCart() {
+        if (processingPhotos) return;
         hideError();
 
         const quantity = getQuantity();
@@ -1125,6 +1242,18 @@
         const cart = getCart();
 
         const bundleTotal = getBundlePrice(quantity);
+        if (!Number.isFinite(bundleTotal)) {
+            showError("Please select a valid magnet bundle.");
+            return;
+        }
+        let photos;
+        try {
+            photos = selectedPhotos.map(exportPhoto);
+        } catch (error) {
+            console.error(error);
+            showError("Your edited photos could not be saved. Please try again.");
+            return;
+        }
         const customItem = {
             id: "custom-" + Date.now() + "-" + Math.random()
                 .toString(36)
@@ -1150,10 +1279,7 @@
 
             customerPhone: customerPhone,
 
-            photos: selectedPhotos.map(photo => ({
-                name: photo.name,
-                dataUrl: photo.dataUrl
-            }))
+            photos: photos
         };
 
         cart.push(customItem);
