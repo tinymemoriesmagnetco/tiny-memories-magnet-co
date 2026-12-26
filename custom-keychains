@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Custom Photo Keychains | Tiny Memories Magnet Co.</title>
+<meta name="description" content="Make your own round custom photo keychains with colorful straps and two personalized sides. Choose 1 for $8, 2 for $14 or 3 for $18.">
+<link rel="canonical" href="https://tinymemoriesmagnetco.com/custom-keychains.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tiny Memories Magnet Co.">
+<meta property="og:title" content="Custom Photo Keychains | Tiny Memories Magnet Co.">
+<meta property="og:description" content="Carry your favorite memories with personalized round photo keychains. Choose your strap color and customize each side.">
+<meta property="og:url" content="https://tinymemoriesmagnetco.com/custom-keychains.html">
+<style>
+:root{--cream:#fbf8f3;--white:#fffefa;--ink:#39342f;--muted:#70685f;--rose:#b87b75;--rose-dark:#9e635e;--sage:#84947e;--line:#e7dfd5;--pink:#f5e8e4;--green:#e7ece3}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--cream);font:16px/1.6 Georgia,serif}button,input,select,textarea{font:inherit}a{color:inherit}button,a,input,select,textarea{outline-offset:3px}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--sage)}button:disabled{opacity:.48;cursor:not-allowed}
+header{background:var(--white);border-bottom:1px solid var(--line)}.nav{max-width:1220px;margin:auto;padding:14px 5%;display:flex;gap:24px;align-items:center;justify-content:space-between}.logo{display:block;width:150px;height:auto}.nav nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 20px;font-size:14px}.nav a{text-decoration:none}.nav a:hover,.nav a[aria-current]{color:var(--rose-dark)}.cart-link,.primary{background:var(--rose-dark);color:white;border:0;border-radius:28px;padding:12px 22px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block}.cart-link:hover,.primary:hover{background:#82514c;color:white!important}
+.hero{background:linear-gradient(125deg,#f8eee6,#f1e2dc 55%,#e6ede2);border-bottom:1px solid var(--line);padding:45px 5%}.hero-inner{max-width:1120px;margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:45px;align-items:center}.eyebrow{font:700 11px/1.5 Arial,sans-serif;text-transform:uppercase;letter-spacing:.14em;color:var(--rose-dark);margin:0 0 10px}.hero h1{font-size:clamp(34px,5vw,58px);line-height:1.13;font-weight:normal;margin:0 0 16px}.hero h1 em{color:var(--rose-dark)}.hero p{font-size:18px;max-width:490px;color:#625951;margin:0 0 22px}.hero .primary{font-size:15px}.hero-gallery{display:grid;grid-template-columns:1fr 1fr;gap:11px;align-items:stretch}.hero-gallery img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;background:#eee6d9;border:7px solid var(--white);border-radius:13px;box-shadow:0 10px 25px #49392818}.hero-gallery img:nth-child(2){margin-top:16px}
+main{max-width:1100px;padding:30px 20px 65px;margin:auto}.card{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:27px;margin-bottom:22px;box-shadow:0 6px 20px #473a2d08}h2{font-size:26px;margin:0 0 5px;font-weight:normal;line-height:1.25}h3{font-size:20px;margin:0 0 10px}p.help{color:var(--muted);margin:0 0 18px;font-size:15px}.bundle-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.bundle{position:relative}.bundle input{position:absolute;opacity:0;width:1px;height:1px}.bundle label{display:block;cursor:pointer;text-align:center;background:var(--cream);border:2px solid var(--line);border-radius:13px;padding:17px 8px;color:var(--ink)}.bundle input:checked+label{border-color:var(--rose);background:var(--pink)}.bundle input:focus-visible+label{outline:3px solid var(--sage);outline-offset:2px}.bundle strong{display:block;font-size:25px}.bundle .price{display:block;color:var(--rose-dark);font-size:23px;font-weight:bold}.bundle small{display:block;color:var(--muted);font-size:12px}.color-list{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-top:18px}.color-sample{text-align:center;font-size:12px;line-height:1.35;color:var(--muted)}.color-sample i{height:29px;width:55px;max-width:100%;display:block;margin:0 auto 7px;border:1px solid #39342f30;border-radius:7px;box-shadow:inset 0 2px 3px #ffffff30}.color-sample.unavailable i{opacity:.4}.color-sample.unavailable small{display:block;color:var(--rose-dark);font-size:11px}.status{padding:13px 15px;border-radius:10px;display:block;background:var(--green);color:#46583e;margin:15px 0 0}.status.error{background:#fae6e3;color:#823e38}.status[hidden],.editor[hidden],.logo-preview[hidden]{display:none!important}
+.item-card{border:1px solid var(--line);border-radius:15px;padding:20px;margin-top:18px;background:#fcfaf6}.item-header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:15px}.item-header h3{margin:0}.field{display:grid;gap:5px}.field label,legend{font-weight:bold;font-size:14px}.field select,.field textarea{width:100%;padding:10px 13px;background:white;border:1px solid var(--line);border-radius:9px;color:var(--ink)}.color-select{display:flex;align-items:center;gap:10px}.selected-swatch{width:34px;height:27px;flex-shrink:0;border:1px solid var(--line);border-radius:5px}.back-choice{border:0;padding:0;margin:0 0 18px;min-width:0}.back-choice label{display:inline-flex;gap:7px;align-items:center;margin:5px 16px 0 0;font-size:14px}.back-choice input{accent-color:var(--rose-dark)}.sides{display:grid;grid-template-columns:1fr 1fr;gap:15px}.editor,.logo-preview{border:1px solid var(--line);border-radius:12px;background:var(--white);padding:16px;text-align:center;min-width:0}.side-title{font-size:15px;margin:0 0 11px;font-weight:bold;color:var(--muted)}.round-preview{position:relative;margin:0 auto 12px;width:min(100%,180px);aspect-ratio:1;border:7px solid #e1dfda;border-radius:50%;box-shadow:0 1px 4px #5a514850,inset 0 0 0 1px #c5c1b9;overflow:hidden;background:var(--green);display:grid;place-items:center}.round-preview [hidden]{display:none!important}.round-preview canvas,.round-preview img{width:100%;height:100%;object-fit:contain;display:block}.round-preview canvas{position:absolute;inset:0}.round-preview img{background:var(--white);padding:11px}.placeholder{font-size:13px;color:#58644f;padding:16px}.file-button{display:block;width:100%;max-width:240px;margin:0 auto;color:var(--rose-dark);font-size:13px}.file-button::file-selector-button{border:1px solid var(--line);background:var(--cream);color:var(--ink);padding:8px;border-radius:6px;cursor:pointer;font-family:inherit}.edit-controls{margin-top:12px;display:grid;gap:7px;text-align:left}.edit-controls[hidden]{display:none}.edit-controls label{font-size:12px;color:var(--muted)}.edit-controls input[type=range]{display:block;width:100%;accent-color:var(--sage);margin:2px 0}.turn-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.edit-controls button{background:var(--cream);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:7px;cursor:pointer;font-size:13px}.logo-preview p{color:var(--muted);font-size:13px;line-height:1.5;margin:12px 0 0}.photo-note{font-size:12px;color:var(--muted);margin:10px 0 0;overflow-wrap:anywhere}.summary{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--green);border:1px solid #d8e0d3;border-radius:12px;padding:16px 20px;margin:20px 0 12px}.summary strong{font-size:25px;color:#4f6249}.summary p{font-size:13px;margin:0;color:#53654f}.actions{display:flex;justify-content:flex-end}.actions .primary{min-width:215px}.field textarea{resize:vertical;min-height:90px}footer{text-align:center;background:var(--white);border-top:1px solid var(--line);padding:30px 20px;color:var(--muted);font-size:14px}footer p{margin:3px 0}
+@media(max-width:820px){.nav{flex-direction:column;gap:13px}.hero-inner{gap:24px}.color-list{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:640px){.hero-inner{grid-template-columns:1fr;gap:23px}.hero{padding:32px 6%}.hero-gallery{max-width:460px;margin:auto}.hero-gallery img{max-height:260px}.hero-gallery img:nth-child(2){margin-top:0}.hero p{font-size:16px}.card{padding:19px}.item-card{padding:13px}.sides{grid-template-columns:1fr}.color-list{grid-template-columns:repeat(3,minmax(0,1fr))}.bundle strong{font-size:17px}.bundle .price{font-size:20px}.bundle label{padding:12px 4px}.actions .primary{width:100%}}@media(max-width:360px){.bundle-grid{gap:5px}.bundle small{font-size:10px}main{padding:20px 10px 40px}.nav nav{gap:9px 12px;font-size:13px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.hero-inner{display:block;max-width:760px;text-align:center;margin:auto;padding:7px 0 12px}.hero h1{margin:0 auto 16px}.hero p{max-width:590px;margin:0 auto 22px}.hero{padding:54px 5% 50px}@media(max-width:640px){.hero{padding:37px 6% 31px}}
+</style>
+</head>
+<body>
+<header><div class="nav"><a href="index.html"><img class="logo" src="logo.png.png" alt="Tiny Memories Magnet Co."></a><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="custom-magnets.html">Custom Photo Magnets</a><a href="shop-magnets.html">Shop Magnets</a><a href="custom-keychains.html" aria-current="page">Custom Photo Keychains</a><a href="specialty-group-magnets.html">Specialty Sets</a><a href="save-the-date-magnets.html">Save the Dates</a><a class="cart-link" href="checkout.html">Cart (<span id="cartCount">0</span>)</a></nav></div></header>
+<section class="hero"><div class="hero-inner"><div><h1>Custom Photo Keychains<br><em>Memories to take with you.</em></h1><p>Make a little keepsake for your keys, your bag, or someone you love. Pick a colorful strap and personalize both sides of your round keychain.</p><a class="primary" href="#personalize">Create Your Keychain</a></div></div></section>
+<main id="personalize">
+<section class="card"><h2>1. Choose your bundle</h2><p class="help">Two custom photos or a photo and the Tiny Memories logo, included at no extra charge.</p><div class="bundle-grid" id="bundleOptions"></div></section>
+<section class="card"><h2>2. Explore strap colors</h2><p class="help">Select your favorite color for each keychain below. Colors may appear slightly different on your screen.</p><div class="color-list" id="palette"></div></section>
+<section class="card"><h2>3. Personalize your keychains</h2><p class="help">Upload a front photo for each keychain, then decide what goes on the back. Rotate, zoom and move photos until they look right in the circle.</p><div id="keychainEditors"></div></section>
+<section class="card"><h2>4. Review your order</h2><div class="field"><label for="instructions">Special instructions (optional)</label><textarea id="instructions" maxlength="1000" placeholder="Anything you'd like us to know?"></textarea></div><div class="summary"><div><span id="summaryQuantity">1 keychain</span><p>Shipping calculated at checkout.</p></div><strong id="summaryPrice">$8.00</strong></div><div id="orderStatus" class="status" role="status" aria-live="polite">Checking ordering availability…</div><div id="formError" class="status error" role="alert" hidden></div><div class="actions" style="margin-top:18px"><button id="addToCart" class="primary" type="button" disabled>Add Keychains to Cart</button></div></section>
+</main>
+<footer><p><strong>Tiny Memories Magnet Co.</strong></p><p>Tiny memories. Big feelings.</p><p>© 2027 Tiny Memories Magnet Co.</p></footer>
+<script>
+"use strict";
+// The server enables ordering only when the updated checkout and fulfillment flow are deployed.
+const CART_KEY = "tinyMemoriesCart";
+const KEYCHAIN_PRICES = Object.freeze({1:8,2:14,3:18});
+const COLORS = [
+ ["Mustard Yellow","#dca02a"],["Classic Black","#242628"],["Charcoal Gray","#626466"],
+ ["Brick Red","#9d4438"],["Cognac Brown","#b77541"],["Cherry Red","#ce2835"],
+ ["Sunshine Yellow","#f4d842"],["Mint Green","#a8c9aa"],["Baby Blue","#add6e5"],
+ ["Lavender","#b89ac7"],["Peach Pink","#eab0a5"],["Blush Pink","#e5b8c0"],
+ ["Ivory White","#f3eee4"],["Warm Beige","#dac4a5"]
+];
+let quantity = 1, orderingReady = false, pending = 0, submitting = false;
+let availableColors = new Set(COLORS.map(([name])=>name));
+const emptyPhoto=()=>({image:null,name:"",rotation:0,zoom:1,x:0,y:0,token:0});
+const entries=Array.from({length:3},()=>({color:"",backType:"logo",front:emptyPhoto(),back:emptyPhoto()}));
+const byId=id=>document.getElementById(id);
+const money=n=>"$"+Number(n).toFixed(2);
+function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function getCart(){try{const v=JSON.parse(localStorage.getItem(CART_KEY)||"[]");return Array.isArray(v)?v:[];}catch{return[];}}
+function updateCartCount(){byId("cartCount").textContent=getCart().reduce((sum,item)=>sum+(Number(item.quantity)||0),0);}
+function showError(message){const e=byId("formError");e.textContent=message;e.hidden=!message;if(message)e.scrollIntoView({block:"nearest",behavior:"smooth"});}
+function updateSummary(){
+ byId("summaryQuantity").textContent=quantity+" keychain"+(quantity===1?"":"s");
+ byId("summaryPrice").textContent=money(KEYCHAIN_PRICES[quantity]);
+ byId("addToCart").disabled=!orderingReady||pending>0||submitting||availableColors.size===0;
+}
+function renderBundles(){
+ const root=byId("bundleOptions");root.replaceChildren();
+ for(const n of [1,2,3]){
+  const div=element("div","bundle");const radio=element("input");radio.type="radio";radio.name="quantity";radio.id="qty"+n;radio.value=n;radio.checked=n===quantity;
+  const label=element("label");label.htmlFor=radio.id;label.append(element("strong","",n+" Keychain"+(n===1?"":"s")),element("span","price",money(KEYCHAIN_PRICES[n])),element("small","",money(KEYCHAIN_PRICES[n]/n)+" each"));
+  radio.addEventListener("change",()=>{if(radio.checked){quantity=n;showError("");renderEditors();updateSummary();}});
+  div.append(radio,label);root.append(div);
+ }
+}
+function renderPalette(){
+ const root=byId("palette");root.replaceChildren();
+ for(const [name,hex] of COLORS){
+  const active=availableColors.has(name),swatch=element("div","color-sample"+(active?"":" unavailable"));
+  const chip=element("i");chip.style.background=hex;chip.setAttribute("aria-hidden","true");swatch.append(chip,element("span","",name));
+  if(!active)swatch.append(element("small","","Unavailable"));root.append(swatch);
+ }
+}
+function drawPhoto(photo,canvas){
+ const size=canvas.width,ctx=canvas.getContext("2d");
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#fff";ctx.fillRect(0,0,size,size);
+ if(!photo.image)return;
+ const w=photo.image.naturalWidth,h=photo.image.naturalHeight;
+ const swapped=Math.abs(photo.rotation%180)===90,rw=swapped?h:w,rh=swapped?w:h;
+ const scale=Math.max(size/rw,size/rh)*photo.zoom,dx=Math.max(0,(rw*scale-size)/2)*photo.x,dy=Math.max(0,(rh*scale-size)/2)*photo.y;
+ ctx.translate(size/2+dx,size/2+dy);ctx.rotate(photo.rotation*Math.PI/180);ctx.drawImage(photo.image,-w*scale/2,-h*scale/2,w*scale,h*scale);ctx.setTransform(1,0,0,1,0,0);
+}
+function loadPhoto(file){
+ return new Promise((resolve,reject)=>{
+  if(!file||!file.type.startsWith("image/")||file.size>20*1024*1024){reject(Error("Please choose an image under 20 MB."));return;}
+  const url=URL.createObjectURL(file),image=new Image();
+  image.onload=()=>{URL.revokeObjectURL(url);resolve(image);};
+  image.onerror=()=>{URL.revokeObjectURL(url);reject(Error("This image could not be opened. Try JPG, PNG or WebP."));};
+  image.src=url;
+ });
+}
+function makePhotoEditor(photo,caption,index){
+ const panel=element("div","editor"),title=element("p","side-title",caption),preview=element("div","round-preview"),placeholder=element("span","placeholder","Your photo goes here");
+ const canvas=element("canvas");canvas.width=canvas.height=300;canvas.setAttribute("role","img");canvas.setAttribute("aria-label",caption+" circular preview for keychain "+(index+1));preview.append(placeholder,canvas);
+ const input=element("input","file-button");input.type="file";input.accept="image/*";input.setAttribute("aria-label","Upload "+caption.toLowerCase()+" for keychain "+(index+1));
+ const controls=element("div","edit-controls"),row=element("div","turn-buttons"),note=element("p","photo-note");
+ function button(label,action){const b=element("button","",label);b.type="button";b.addEventListener("click",action);return b;}
+ function redraw(){canvas.hidden=!photo.image;placeholder.hidden=!!photo.image;controls.hidden=!photo.image;note.textContent=photo.name||"";if(photo.image)drawPhoto(photo,canvas);}
+ function slider(label,key,min,max,step){
+  const wrapper=element("label","",label),range=element("input");range.type="range";range.min=min;range.max=max;range.step=step;range.value=photo[key];
+  range.addEventListener("input",()=>{photo[key]=Number(range.value);redraw();});wrapper.append(range);controls.append(wrapper);return range;
+ }
+ function rotate(delta){photo.rotation=(photo.rotation+delta+360)%360;photo.x=photo.y=0;horizontal.value=vertical.value=0;redraw();}
+ row.append(button("↶ Left",()=>rotate(-90)),button("↷ Right",()=>rotate(90)));controls.append(row);
+ const zoom=slider("Zoom","zoom",1,3,.05),horizontal=slider("Left / right","x",-1,1,.05),vertical=slider("Up / down","y",-1,1,.05);
+ controls.append(button("Reset photo",()=>{photo.rotation=0;photo.zoom=1;photo.x=photo.y=0;zoom.value=1;horizontal.value=vertical.value=0;redraw();}),button("Remove photo",()=>{const token=photo.token+1;Object.assign(photo,emptyPhoto(),{token});zoom.value=1;horizontal.value=vertical.value=0;redraw();}));
+ input.addEventListener("change",async()=>{
+  const file=input.files[0];if(!file)return;const current=++photo.token;pending++;updateSummary();showError("");
+  try{const image=await loadPhoto(file);if(current!==photo.token)return;Object.assign(photo,{image,name:file.name,rotation:0,zoom:1,x:0,y:0});zoom.value=1;horizontal.value=vertical.value=0;redraw();}
+  catch(e){if(current===photo.token)showError(e.message);}finally{pending--;input.value="";if(!panel.isConnected)renderEditors();updateSummary();}
+ });
+ panel.append(title,preview,input,note,controls);redraw();return panel;
+}
+function renderEditors(){
+ const root=byId("keychainEditors");root.replaceChildren();
+ entries.slice(0,quantity).forEach((entry,index)=>{
+  const card=element("article","item-card"),head=element("div","item-header"),title=element("h3","","Keychain "+(index+1)),field=element("div","field");
+  const label=element("label","","Strap color");label.htmlFor="color-"+index;const colorSelect=element("select");colorSelect.id=label.htmlFor;colorSelect.required=true;const blank=element("option","","Choose a color");blank.value="";colorSelect.append(blank);
+  for(const [name] of COLORS){const opt=element("option","",name+(availableColors.has(name)?"":" — unavailable"));opt.value=name;opt.disabled=!availableColors.has(name);colorSelect.append(opt);}
+  if(!availableColors.has(entry.color))entry.color="";
+  colorSelect.value=entry.color;const chip=element("span","selected-swatch");chip.setAttribute("aria-hidden","true");
+  const setChip=()=>chip.style.background=COLORS.find(([name])=>name===entry.color)?.[1]||"#eee9e0";setChip();
+  colorSelect.addEventListener("change",()=>{entry.color=colorSelect.value;setChip();});
+  const selectWrap=element("div","color-select");selectWrap.append(chip,colorSelect);field.append(label,selectWrap);head.append(title,field);
+  const back=element("fieldset","back-choice"),legend=element("legend","","What would you like on the back?");back.append(legend);
+  for(const [value,caption] of [["logo","Tiny Memories logo"],["photo","Second custom photo"]]){
+   const wrapper=element("label"),radio=element("input");radio.type="radio";radio.name="back-"+index;radio.value=value;radio.checked=entry.backType===value;wrapper.append(radio,document.createTextNode(caption));back.append(wrapper);
+   radio.addEventListener("change",()=>{if(radio.checked){entry.backType=value;backEditor.hidden=value!=="photo";logoPanel.hidden=value!=="logo";}});
+  }
+  const sides=element("div","sides"),frontEditor=makePhotoEditor(entry.front,"Front photo",index),backEditor=makePhotoEditor(entry.back,"Back photo",index),logoPanel=element("div","logo-preview");
+  const logoCircle=element("div","round-preview"),img=element("img");img.src="logo.png.png";img.alt="Tiny Memories logo back preview";logoCircle.append(img);
+  logoPanel.append(element("p","side-title","Back design"),logoCircle,element("p","","Tiny Memories logo • Included"));
+  backEditor.hidden=entry.backType!=="photo";logoPanel.hidden=entry.backType!=="logo";
+  sides.append(frontEditor,backEditor,logoPanel);card.append(head,back,sides);root.append(card);
+ });
+}
+function exportPhoto(photo,maxLength){
+ const canvas=document.createElement("canvas");
+ for(const size of [1000,900,800,720,640,560]){canvas.width=canvas.height=size;drawPhoto(photo,canvas);for(const quality of [.84,.76,.68,.60,.52,.44]){const dataUrl=canvas.toDataURL("image/jpeg",quality);if(dataUrl.startsWith("data:image/jpeg;base64,")&&dataUrl.length<=maxLength)return {name:photo.name.slice(0,150),dataUrl};}}
+ throw Error("The photos are too large to save. Please try separate orders.");
+}
+function addToCart(){
+ if(!orderingReady||pending||submitting)return;
+ showError("");const chosen=entries.slice(0,quantity);
+ for(let i=0;i<chosen.length;i++){const e=chosen[i];if(!availableColors.has(e.color)){showError("Choose an available strap color for keychain "+(i+1)+".");return;}if(!e.front.image){showError("Upload a front photo for keychain "+(i+1)+".");return;}if(e.backType==="photo"&&!e.back.image){showError("Upload a back photo for keychain "+(i+1)+".");return;}}
+ submitting=true;updateSummary();
+ try{
+  const cart=getCart(),photoCount=chosen.reduce((n,e)=>n+1+(e.backType==="photo"?1:0),0);
+  const budget=Math.min(175000,Math.floor((1600000-new TextEncoder().encode(JSON.stringify(cart)).byteLength-12000)/photoCount));
+  if(budget<45000)throw Error("Your cart has too many photos. Please check out the existing items separately first.");
+  const keychains=chosen.map(e=>({color:e.color,backType:e.backType,frontPhoto:exportPhoto(e.front,budget),...(e.backType==="photo"?{backPhoto:exportPhoto(e.back,budget)}:{})}));
+  const total=KEYCHAIN_PRICES[quantity];
+  cart.push({id:"keychain-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),type:"keychain",sku:"CUSTOM-KEYCHAIN",name:"Custom Photo Keychains",quantity,price:total/quantity,unitPrice:total/quantity,totalPrice:total,total,keychains,instructions:byId("instructions").value.trim()});
+  localStorage.setItem(CART_KEY,JSON.stringify(cart));updateCartCount();window.location.href="checkout.html";
+ }catch(e){showError(e.message||"Unable to save your keychains. Please try again.");}
+ finally{submitting=false;updateSummary();}
+}
+async function loadAvailability(){
+ try{
+  const response=await fetch("/api/keychains/config",{cache:"no-store"});
+  if(!response.ok)throw Error("Unavailable");
+  const config=await response.json();
+  if(config.enabled!==true||!Array.isArray(config.availableColors)||[1,2,3].some(n=>Number(config.prices?.[n])!==KEYCHAIN_PRICES[n]))throw Error("Unavailable");
+  availableColors=new Set(config.availableColors.filter(name=>COLORS.some(([color])=>color===name)));
+  orderingReady=true;
+  byId("orderStatus").textContent=availableColors.size?"Customize each keychain, then add your bundle to the cart.":"All strap colors are currently unavailable. Please check back soon.";
+ }catch{orderingReady=false;byId("orderStatus").textContent="Online keychain ordering is coming soon. You can preview your design now, or contact us to order.";}
+ renderPalette();renderEditors();updateSummary();
+}
+byId("addToCart").addEventListener("click",addToCart);
+renderBundles();renderPalette();renderEditors();updateCartCount();updateSummary();loadAvailability();
+window.addEventListener("storage",updateCartCount);
+</script>
+</body>
+</html>
