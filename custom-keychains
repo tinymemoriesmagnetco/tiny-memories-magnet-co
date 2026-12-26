@@ -139,10 +139,23 @@ function renderEditors(){
   sides.append(frontEditor,backEditor,logoPanel);card.append(head,back,sides);root.append(card);
  });
 }
+// One-inch inserts need only 300 pixels at 300 dpi. Prefer higher resolution
+// and moderate JPEG quality, then step down to print-ready 300 pixels if needed.
+const MAX_CART_BYTES=1680000;
+const MIN_PHOTO_BUDGET=30000;
 function exportPhoto(photo,maxLength){
  const canvas=document.createElement("canvas");
- for(const size of [1000,900,800,720,640,560]){canvas.width=canvas.height=size;drawPhoto(photo,canvas);for(const quality of [.84,.76,.68,.60,.52,.44]){const dataUrl=canvas.toDataURL("image/jpeg",quality);if(dataUrl.startsWith("data:image/jpeg;base64,")&&dataUrl.length<=maxLength)return {name:photo.name.slice(0,150),dataUrl};}}
- throw Error("The photos are too large to save. Please try separate orders.");
+ for(const size of [800,720,640,600,540,480,420,360,300]){
+  canvas.width=canvas.height=size;
+  drawPhoto(photo,canvas);
+  const qualities=size===300?[.88,.78,.68,.58,.48,.38,.28,.20]:[.88,.78,.68,.58,.48];
+  for(const quality of qualities){
+   const dataUrl=canvas.toDataURL("image/jpeg",quality);
+   if(dataUrl.startsWith("data:image/jpeg;base64,")&&dataUrl.length<=maxLength)
+    return {name:photo.name.slice(0,150),dataUrl};
+  }
+ }
+ throw Error("This photo cannot fit in the remaining cart space without losing print quality. Remove an old cart item or contact us for help.");
 }
 function addToCart(){
  if(!orderingReady||pending||submitting)return;
@@ -151,12 +164,24 @@ function addToCart(){
  submitting=true;updateSummary();
  try{
   const cart=getCart(),photoCount=chosen.reduce((n,e)=>n+1+(e.backType==="photo"?1:0),0);
-  const budget=Math.min(175000,Math.floor((1600000-new TextEncoder().encode(JSON.stringify(cart)).byteLength-12000)/photoCount));
-  if(budget<45000)throw Error("Your cart has too many photos. Please check out the existing items separately first.");
-  const keychains=chosen.map(e=>({color:e.color,backType:e.backType,frontPhoto:exportPhoto(e.front,budget),...(e.backType==="photo"?{backPhoto:exportPhoto(e.back,budget)}:{})}));
+  let space=MAX_CART_BYTES-new TextEncoder().encode(JSON.stringify(cart)).byteLength-12000;
+  let remaining=photoCount;
+  if(space<MIN_PHOTO_BUDGET*remaining)throw Error("Your cart is almost full of photos. Remove an old cart item or contact us about a larger order.");
+  // If one photo compresses well, pass its unused space to the next photo.
+  const savePhoto=photo=>{
+   const budget=Math.min(175000,Math.floor(space/remaining));
+   const exported=exportPhoto(photo,budget);
+   space-=exported.dataUrl.length;
+   remaining--;
+   return exported;
+  };
+  const keychains=chosen.map(e=>({color:e.color,backType:e.backType,frontPhoto:savePhoto(e.front),...(e.backType==="photo"?{backPhoto:savePhoto(e.back)}:{})}));
   const total=KEYCHAIN_PRICES[quantity];
-  cart.push({id:"keychain-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),type:"keychain",sku:"CUSTOM-KEYCHAIN",name:"Custom Photo Keychains",quantity,price:total/quantity,unitPrice:total/quantity,totalPrice:total,total,keychains,instructions:byId("instructions").value.trim()});
-  localStorage.setItem(CART_KEY,JSON.stringify(cart));updateCartCount();window.location.href="checkout.html";
+  cart.push({id:"keychain-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),type:"keychain",sku:"CUSTOM-KEYCHAIN",name:"Custom Photo Keychains",quantity,price:total/quantity,unitPrice:total/quantity,totalPrice:total,total,keychains,instructions:byId("instructions").value.trim().slice(0,3000)});
+  const saved=JSON.stringify(cart);
+  if(new TextEncoder().encode(saved).byteLength>MAX_CART_BYTES)throw Error("Your cart is almost full of photos. Remove an old cart item or contact us about a larger order.");
+  try{localStorage.setItem(CART_KEY,saved);}catch(error){if(error.name==="QuotaExceededError")throw Error("Your browser storage is full. Remove old cart items and try again.");throw error;}
+  updateCartCount();window.location.href="checkout.html";
  }catch(e){showError(e.message||"Unable to save your keychains. Please try again.");}
  finally{submitting=false;updateSummary();}
 }
