@@ -403,7 +403,9 @@ function priceCart(items, env = {}) {
 __name(priceCart, "priceCart");
 function shippingParcelList(items, env = {}) {
   const parcels = [];
+  const keychainBoxes = [];
   let looseMagnets = 0;
+  let keychainCount = 0;
   function addBox(magnetCount) {
     if (!Number.isSafeInteger(magnetCount) || magnetCount < 1 || magnetCount > 18) {
       throw new Error("Invalid magnet count for shipping box.");
@@ -451,7 +453,8 @@ function shippingParcelList(items, env = {}) {
     } else if (sku === "CUSTOM-KEYCHAIN") {
       const weights = keychainWeights(env);
       if (!weights || !Object.hasOwn(KEYCHAIN_PRICES, qty)) throw Error("Keychain shipping is not available yet. Arrange local pickup with Carmen and use PICKUP, or contact the shop.");
-      parcels.push({length:"4",width:"4",height:"2",distance_unit:"in",weight:String(weights[qty]),mass_unit:"oz"});
+      keychainCount += qty;
+      keychainBoxes.push({length:"4",width:"4",height:"2",distance_unit:"in",weight:String(weights[qty]),mass_unit:"oz"});
     } else if (sku === "CUSTOM-PHOTO" || /^(?:MAG|SEA)-[A-Z0-9-]+$/.test(sku)) {
       looseMagnets += qty;
     } else {
@@ -460,10 +463,20 @@ function shippingParcelList(items, env = {}) {
       );
     }
   }
-  if (looseMagnets > 500 || parcels.length > 500) {
+  if (looseMagnets > 500 || parcels.length + keychainBoxes.length > 500) {
     throw new Error(
       "This order is too large for automatic shipping. Please contact the shop."
     );
+  }
+  // Carmen confirmed that up to six magnets and three keychains fit comfortably
+  // in one 6 x 5 x 3 box. Use the combined packed estimates (not a deduction
+  // for duplicate packaging) until an actual mixed packed weight is measured.
+  if (looseMagnets >= 1 && looseMagnets <= 6 && keychainCount >= 1 && keychainCount <= 3 && parcels.length === 0) {
+    const weight = Number((1.1 + 0.6 * looseMagnets + keychainBoxes.reduce((sum, box) => sum + Number(box.weight), 0)).toFixed(2));
+    parcels.push({length:"6",width:"5",height:"3",distance_unit:"in",weight:String(weight),mass_unit:"oz"});
+    looseMagnets = 0;
+  } else {
+    parcels.push(...keychainBoxes);
   }
   while (looseMagnets > 0) {
     const count = Math.min(18, looseMagnets);
@@ -504,6 +517,10 @@ async function shippingCalculation(items, shipping, env) {
     zip: String(env.SHIP_FROM_ZIP),
     country: String(env.SHIP_FROM_COUNTRY)
   };
+  const parcels = shippingParcelList(items, env);
+  const hasKeychains = items.some(item => String(item.sku || "").trim().toUpperCase() === "CUSTOM-KEYCHAIN");
+  const hasOtherProducts = items.some(item => String(item.sku || "").trim().toUpperCase() !== "CUSTOM-KEYCHAIN");
+  async function quoteParcels(quoteBoxes) {
   const response = await fetch(
     "https://api.goshippo.com/shipments/",
     {
@@ -515,7 +532,7 @@ async function shippingCalculation(items, shipping, env) {
       body: JSON.stringify({
         address_from: origin,
         address_to: dest,
-        parcels: shippingParcelList(items, env),
+        parcels: quoteBoxes,
         async: false
       })
     }
@@ -550,6 +567,21 @@ async function shippingCalculation(items, shipping, env) {
     service: rates[0].servicelevel?.name || "Shipping",
     carrier: rates[0].provider || "Carrier"
   };
+  }
+  if (hasKeychains && hasOtherProducts && parcels.length > 1) {
+    // Mixed orders exceeding the confirmed box capacity require separate boxes.
+    // Quote each separately to avoid a multi-piece rate excluding cheaper services.
+    if (parcels.length > 12) throw Error("This mixed order requires a custom shipping quote. Please contact the shop.");
+    const quotes = [];
+    for (const parcel of parcels) quotes.push(await quoteParcels([parcel]));
+    return {
+      amount: Number(quotes.reduce((sum, quote) => sum + quote.amount, 0).toFixed(2)),
+      source: "shippo",
+      service: quotes.every(q => q.service === quotes[0].service) ? quotes[0].service + " (" + quotes.length + " packages)" : "Multiple packages",
+      carrier: quotes.every(q => q.carrier === quotes[0].carrier) ? quotes[0].carrier : "Multiple carriers"
+    };
+  }
+  return quoteParcels(parcels);
 }
 __name(shippingCalculation, "shippingCalculation");
 async function shippingQuoteEndpoint(request, env) {
