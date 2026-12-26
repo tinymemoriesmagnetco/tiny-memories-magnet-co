@@ -168,6 +168,16 @@ function calculateMerchandiseTotal(quantity) {
   return Number(total.toFixed(2));
 }
 __name(calculateMerchandiseTotal, "calculateMerchandiseTotal");
+// Website custom photo magnet prices. Ready-made and vendor prices remain separate.
+var CUSTOM_PHOTO_PRICES = Object.freeze({ 1: 5, 3: 12, 6: 24, 9: 33, 12: 42, 18: 60 });
+var MAX_ORDER_ITEMS_BYTES = 1_750_000;
+function calculateCustomPhotoTotal(quantity) {
+  if (!Object.prototype.hasOwnProperty.call(CUSTOM_PHOTO_PRICES, quantity)) {
+    throw new Error("Please choose a current custom photo bundle size: 1, 3, 6, 9, 12 or 18.");
+  }
+  return CUSTOM_PHOTO_PRICES[quantity];
+}
+__name(calculateCustomPhotoTotal, "calculateCustomPhotoTotal");
 function blackFridayIsActive(env) {
   const start = Date.parse(String(env.BLACK_FRIDAY_START || "").trim());
   const end = Date.parse(String(env.BLACK_FRIDAY_END || "").trim());
@@ -317,7 +327,17 @@ function priceCart(items) {
       clean.lineTotal = quantity * calculateMerchandiseTotal(magnetCount);
       specialtyTotal += clean.lineTotal;
     } else if (type === "custom" && sku === "CUSTOM-PHOTO") {
-      clean.lineTotal = calculateMerchandiseTotal(quantity);
+      clean.lineTotal = calculateCustomPhotoTotal(quantity);
+      if (clean.photos.length !== quantity) {
+        throw new Error("Please upload exactly one photo for each custom magnet.");
+      }
+      clean.photos = clean.photos.map((photo, index) => {
+        const dataUrl = typeof photo?.dataUrl === "string" ? photo.dataUrl : "";
+        if (!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(dataUrl)) {
+          throw new Error("Custom magnet photo " + (index + 1) + " is invalid. Please re-upload it.");
+        }
+        return { name: String(photo.name || "photo-" + (index + 1) + ".jpg").slice(0, 150), dataUrl };
+      });
       customPhotoTotal += clean.lineTotal;
     } else if ((type === "handmade" || type === "seasonal" || sku.startsWith("SEA-")) && /^(?:MAG|SEA)-[A-Z0-9-]+$/.test(sku)) {
       handmadeQuantity += quantity;
@@ -329,6 +349,10 @@ function priceCart(items) {
     }
     totalQuantity += quantity;
     cleanItems.push(clean);
+  }
+  // D1 has a 2 MB row/string limit. Leave headroom for order details and the payment record.
+  if (new TextEncoder().encode(JSON.stringify(cleanItems)).byteLength > MAX_ORDER_ITEMS_BYTES) {
+    throw new Error("Your cart photos are too large to save safely. Remove and recreate the custom bundles using the current photo editor, or place separate orders.");
   }
   const merchandiseTotal = calculateMerchandiseTotal(handmadeQuantity) + customPhotoTotal + specialtyTotal + saveDateTotal;
   return {
@@ -350,9 +374,9 @@ function shippingParcelList(items) {
       (1.1 + 0.6 * magnetCount).toFixed(2)
     );
     parcels.push({
-      length: "4",
-      width: "4",
-      height: "2",
+      length: magnetCount <= 6 ? "4" : "6",
+      width: magnetCount <= 6 ? "4" : "5",
+      height: magnetCount <= 6 ? "2" : "3",
       distance_unit: "in",
       weight: String(weight),
       mass_unit: "oz"
@@ -400,7 +424,7 @@ function shippingParcelList(items) {
     );
   }
   while (looseMagnets > 0) {
-    const count = Math.min(9, looseMagnets);
+    const count = Math.min(18, looseMagnets);
     addBox(count);
     looseMagnets -= count;
   }
