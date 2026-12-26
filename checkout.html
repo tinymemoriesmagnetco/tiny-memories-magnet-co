@@ -794,22 +794,17 @@ function customPhotoBundleTotal(quantity) {
 }
 
 function bundleTotal(quantity) {
-  let remaining = quantity;
-  let total = Math.floor(remaining / 9) * 24;
-
-  remaining %= 9;
-
-  if (remaining >= 6) {
-    total += 18;
-    remaining -= 6;
+  const count = Number(quantity);
+  if (!Number.isSafeInteger(count) || count < 0) throw Error("Invalid magnet quantity.");
+  const tiers = [[1,5],[3,12],[6,24],[9,33],[12,42],[18,60]];
+  const best = [0];
+  for (let i = 1; i <= count; i++) {
+    best[i] = Infinity;
+    for (const [size, price] of tiers) {
+      if (size <= i) best[i] = Math.min(best[i], best[i-size] + price);
+    }
   }
-
-  if (remaining >= 3) {
-    total += 9;
-    remaining -= 3;
-  }
-
-  return total + remaining * 3;
+  return best[count];
 }
 
 function cartPricing(cart) {
@@ -1104,7 +1099,7 @@ function getItemDisplayPrice(item) {
     return money(customPhotoBundleTotal(quantity));
   }
 
-  return money(3 * quantity) + "*";
+  return money(5 * quantity) + "*";
 }
 
 function renderOrder() {
