@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customer Reviews | Tiny Memories Magnet Co.</title>
+<meta name="description" content="Read customer reviews of our handmade photo magnets and keychains, or share your own Tiny Memories experience.">
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#fbf8f2;color:#343d32;font:16px/1.6 Georgia,serif}a{color:#52664d}header{background:#fffdf9;border-bottom:1px solid #deddd1;text-align:center;padding:16px 16px 12px}header img{width:min(290px,85%);height:auto}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 24px;margin:10px auto}nav a{font:600 14px system-ui;color:#52664d;text-decoration:none}nav a[aria-current]{color:#a16b60;text-decoration:underline;text-underline-offset:5px}
+main{max-width:1150px;padding:42px 22px 60px;margin:auto}.intro{text-align:center;max-width:700px;margin:auto}h1{font-size:clamp(38px,6vw,60px);font-weight:normal;line-height:1.1;margin:10px 0 16px;color:#465941}h2{font-size:32px;line-height:1.2;font-weight:normal;color:#465941;margin:0 0 14px}p{margin:0 0 16px}button,.button{border:1px solid #6c8167;border-radius:999px;padding:12px 24px;background:#73886d;color:white;text-decoration:none;font:600 15px system-ui;cursor:pointer;display:inline-block}button:disabled{opacity:.55;cursor:wait}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #a56b62;outline-offset:3px}.button.secondary{background:#fffdf9;color:#52664d}
+.review-list-status{text-align:center;color:#62685d;margin:14px 0}.load-more{text-align:center}.form-card{max-width:740px;margin:52px auto 0;padding:clamp(22px,5vw,42px);background:#fffdf9;border:1px solid #deddd1;border-radius:22px;box-shadow:0 10px 40px #343d3208}label,legend{font:600 15px system-ui;display:block;margin:0 0 7px}fieldset{border:0;padding:0;margin:0 0 22px}input:not([type=radio]):not([type=checkbox]),textarea{font:16px system-ui;width:100%;border:1px solid #c2c8bc;border-radius:10px;background:white;padding:12px;color:#343d32}textarea{resize:vertical;min-height:130px}.field{margin:0 0 20px}.hint{font:13px/1.5 system-ui;color:#62685d;margin:6px 0 0}.ratings{display:flex;gap:7px;flex-wrap:wrap}.ratings label{border:1px solid #b8c2b3;border-radius:10px;padding:9px 11px;display:flex;align-items:center;gap:5px;margin:0;cursor:pointer}.ratings label:has(input:checked){border-color:#73886d;background:#e8eee4}.ratings input{accent-color:#73886d}.consent{display:flex;gap:9px;align-items:flex-start;font:14px/1.5 system-ui}.consent input{margin:4px 0;accent-color:#73886d}.trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}#formMessage{margin:14px 0 0;font:14px/1.5 system-ui;color:#52664d}#formMessage.error{color:#9b353d}footer{text-align:center;padding:24px;background:#edf0e7;color:#52664d;font-size:14px}footer p{margin:0 0 7px}
+.review-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;max-width:1120px;margin:26px auto;text-align:left}
+.review-card{background:#fffdf9;border:1px solid #dcded2;border-radius:18px;padding:24px;box-shadow:0 5px 20px #35452d0a;min-width:0}
+.review-card .review-rating{color:#956258;font-weight:bold;font-size:15px;margin:0 0 12px;letter-spacing:.03em}
+.review-card .review-quote{font:inherit;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 20px;color:#44483d}
+.review-card .review-name{font-weight:bold;color:#52664d;margin:0;overflow-wrap:anywhere}
+.review-card .review-source{font-size:12px;color:#666a60;margin:5px 0 0}
+@media(max-width:760px){.review-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><a href="index.html"><img src="logo.png.png" alt="Tiny Memories Magnet Co."></a><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="custom-magnets.html">Custom Photo Magnets</a><a href="shop-magnets.html">Shop Magnets</a><a href="custom-keychains.html">Custom Photo Keychains</a><a href="reviews.html" aria-current="page">Reviews</a><a href="checkout.html">Cart</a></nav></header>
+<main>
+<section class="intro"><h1>Customer Love ♡</h1><p>Every little memory has a story. Thank you for letting us be a part of yours.</p><a class="button" href="#leave-review">Share Your Experience</a></section>
+<section aria-label="Customer reviews"><div class="review-grid" id="reviewList"></div><p class="review-list-status" id="listStatus" role="status">Loading reviews…</p><div class="load-more"><button type="button" class="button secondary" id="more" hidden>Load More Reviews</button></div></section>
+<section class="form-card" id="leave-review"><h2>Leave a Review</h2><p>Have you purchased from Tiny Memories? We'd love to hear your honest feedback.</p>
+<form id="reviewForm">
+<fieldset><legend>Your rating (required)</legend><div class="ratings">
+<label><input type="radio" name="rating" value="1" required>1 ★</label><label><input type="radio" name="rating" value="2">2 ★</label><label><input type="radio" name="rating" value="3">3 ★</label><label><input type="radio" name="rating" value="4">4 ★</label><label><input type="radio" name="rating" value="5">5 ★</label>
+</div></fieldset>
+<div class="field"><label for="firstName">First name</label><input id="firstName" name="firstName" autocomplete="given-name" maxlength="40" required></div>
+<div class="field"><label for="orderReference">Order number (optional)</label><input id="orderReference" name="orderReference" maxlength="80" pattern="[A-Za-z0-9_\-]+" aria-describedby="orderHint"><p class="hint" id="orderHint">For our private records only. Never shown publicly.</p></div>
+<div class="field"><label for="reviewBody">Your review</label><textarea id="reviewBody" name="body" minlength="5" maxlength="1500" placeholder="Tell us about your experience…" required></textarea><p class="hint">Please do not include addresses, phone numbers, or other private details.</p></div>
+<div class="trap" aria-hidden="true"><label for="website">Leave blank</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+<label class="consent"><input type="checkbox" id="consent" name="consent" required><span>I agree that my first name, rating and review may be displayed publicly on this website.</span></label>
+<p class="hint" style="margin:12px 0 20px">Reviews are checked for spam, privacy and relevance, regardless of rating. Need help with an order? <a href="mailto:tinymemoriesmagnetco@outlook.com">Contact us.</a></p>
+<button id="submitReview" type="submit">Submit My Review ♡</button><p id="formMessage" role="status"></p>
+</form></section>
+</main><footer><p>Made with love by Tiny Memories Magnet Co.</p><a href="index.html">Return to Home</a></footer>
+<script>
+function reviewCard(r){
+  const card=document.createElement('article');card.className='review-card';
+  const rating=document.createElement('p');rating.className='review-rating';
+  if(r.source==='facebook'){rating.textContent='♡ Facebook recommendation';}
+  else{const n=Number(r.rating);rating.textContent='★'.repeat(n)+'☆'.repeat(5-n);rating.setAttribute('aria-label',n+' out of 5 stars');}
+  const quote=document.createElement('p');quote.className='review-quote';quote.textContent=r.body;
+  const name=document.createElement('p');name.className='review-name';name.textContent='— '+r.firstName;
+  const source=document.createElement('p');source.className='review-source';source.textContent=r.source==='facebook'?'From our Facebook page':'Website review';
+  card.append(rating,quote,name,source);return card;
+}
+const $=id=>document.getElementById(id);
+let offset=0,loading=false;
+async function loadReviews(){
+ if(loading)return;loading=true;$('more').disabled=true;$('listStatus').textContent='Loading reviews…';
+ try{const r=await fetch('/api/reviews?limit=12&offset='+offset,{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();
+ for(const review of data.reviews)$('reviewList').append(reviewCard(review));offset+=data.reviews.length;
+ $('listStatus').textContent=offset?'':'Be the first to share your Tiny Memories experience.';$('more').hidden=!data.hasMore;$('more').textContent='Load More Reviews';
+ }catch{$('listStatus').textContent='Reviews are temporarily unavailable.';$('more').hidden=false;$('more').textContent='Try Again';}
+ finally{loading=false;$('more').disabled=false;}
+}
+$('more').onclick=loadReviews;loadReviews();
+$('reviewForm').addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget,button=$('submitReview'),msg=$('formMessage');if(button.disabled)return;
+ const data=new FormData(form);button.disabled=true;msg.className='';msg.textContent='Submitting your review…';
+ try{const r=await fetch('/api/reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({firstName:data.get('firstName'),rating:Number(data.get('rating')),body:data.get('body'),orderReference:data.get('orderReference'),consent:$('consent').checked,website:data.get('website')})});
+ const response=await r.json().catch(()=>({}));if(!r.ok)throw Error(response.error||'Unable to submit. Please try again.');
+ form.reset();msg.textContent='Thank you for sharing your experience! Your review has been received and will be reviewed before publication.';
+ }catch(err){msg.className='error';msg.textContent=err.message||'Unable to submit. Please try again.';}finally{button.disabled=false;}
+});
+</script>
+</body>
+</html>
