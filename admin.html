@@ -578,6 +578,52 @@ function createPhotoGallery(item, order, itemIndex) {
   return section;
 }
 
+function createKeychainGallery(item,order,itemIndex) {
+  const section=document.createElement("div");section.className="photo-section";
+  const entries=Array.isArray(item.keychains)?item.keychains:[];
+  if(!entries.length){section.textContent="No keychain details saved.";return section;}
+  entries.forEach((entry,i)=>{
+    const title=document.createElement("h4");title.textContent="Keychain "+(i+1)+" · "+entry.color+" · "+(entry.backType==="logo"?"Logo back":"Two photos");section.append(title);
+    const gallery=document.createElement("div");gallery.className="photo-gallery";
+    for(const [side,photo] of [["front",entry.frontPhoto],["back",entry.backType==="photo"?entry.backPhoto:null]]){
+      const card=document.createElement("div");card.className="photo-card";
+      const name=document.createElement("div");name.className="photo-name";name.textContent=side==="front"?"Front photo":entry.backType==="logo"?"Back — Tiny Memories logo":"Back photo";
+      const dataUrl=getPhotoData(photo),logo=side==="back"&&entry.backType==="logo";
+      if(logo||isSupportedPhoto(dataUrl)){
+        const image=document.createElement("img");image.src=logo?"/logo.png.png":dataUrl;image.alt=name.textContent;image.loading="lazy";image.style.borderRadius="50%";image.style.objectFit=logo?"contain":"cover";card.append(image,name);
+        if(!logo){const button=document.createElement("button");button.type="button";button.className="download-button";button.textContent="Download "+side;const file=safeFilename("TinyMemories_"+order.id+"_item"+(itemIndex+1)+"_keychain"+(i+1)+"_"+side)+"."+getPhotoExtension(dataUrl);button.onclick=()=>downloadPhoto(dataUrl,file,button);card.append(button);}
+      }else{const warning=document.createElement("p");warning.className="photo-warning";warning.textContent="Photo missing.";card.append(name,warning);}
+      gallery.append(card);
+    }
+    section.append(gallery);
+  });
+  return section;
+}
+async function sendWebsiteItemToStudio(item,order,itemIndex,button) {
+  const tab=window.open("/magnet-print-studio.html","_blank");
+  if(!tab){alert("Allow pop-ups and try again.");return;}
+  button.disabled=true;let listener,timer;
+  const orderId=String(order.id||order.paypalOrderId)+"-item-"+(itemIndex+1),isKeychain=item.sku==="CUSTOM-KEYCHAIN";
+  try{
+    const ready=new Promise((resolve,reject)=>{listener=e=>{if(e.origin===location.origin&&e.source===tab&&e.data?.type==="TMMC_STUDIO_READY")resolve();};window.addEventListener("message",listener);timer=setTimeout(()=>reject(Error("Studio did not open in time.")),120000);});
+    const blobs=(async()=>{
+      const files=[],labels=[];
+      async function blob(photo){const data=getPhotoData(photo);if(!isSupportedPhoto(data))throw Error("A photo is missing or invalid.");return (await fetch(data)).blob();}
+      if(isKeychain){
+        for(const [i,k] of (item.keychains||[]).entries()){
+          files.push(await blob(k.frontPhoto),k.backType==="photo"?await blob(k.backPhoto):null);
+          labels.push("K"+(i+1)+" front | "+k.color,"K"+(i+1)+(k.backType==="logo"?" logo back":" photo back")+" | "+k.color);
+        }
+      }else{for(const photo of item.photos||[])files.push(await blob(photo));}
+      if(!files.length)throw Error("No photos to import.");return {files,labels};
+    })();
+    const [,{files,labels}]=await Promise.all([ready,blobs]);clearTimeout(timer);window.removeEventListener("message",listener);
+    const done=new Promise((resolve,reject)=>{listener=e=>{if(e.origin!==location.origin||e.source!==tab||e.data?.orderId!==orderId)return;if(e.data.type==="TMMC_IMPORT_DONE")resolve(e.data.imported);if(e.data.type==="TMMC_IMPORT_ERROR")reject(Error("Studio could not import photos."));};window.addEventListener("message",listener);timer=setTimeout(()=>reject(Error("Studio import not confirmed.")),120000);});
+    tab.postMessage({type:"TMMC_PRINT_PHOTOS",source:"website",productType:isKeychain?"keychain":"magnet",orderId,customerName:[order.customer?.firstName,order.customer?.lastName].filter(Boolean).join(" "),files,labels},location.origin);
+    const count=await done;if(count!==files.length)alert("Only "+count+" of "+files.length+" photos imported. Check the studio before printing.");
+  }catch(error){alert(error.message);}
+  finally{clearTimeout(timer);window.removeEventListener("message",listener);button.disabled=false;}
+}
 function itemDetailsHtml(item) {
   const sku = String(item.sku || "").toUpperCase();
   const quantity = Number(item.quantity || 1);
@@ -615,6 +661,9 @@ function itemDetailsHtml(item) {
     details += "<div>Alphabet Collection — Complete Set</div>";
   }
 
+  if (sku === "CUSTOM-KEYCHAIN") {
+    details += "<div>Round 1-inch inserts · two sides per keychain</div>" + (item.instructions ? "<div>Instructions: "+escapeHtml(item.instructions)+"</div>" : "");
+  }
   if (sku === "CUSTOM-PHOTO" || item.type === "custom") {
     details += `
       <div>Custom Photo Magnets</div>
@@ -675,7 +724,9 @@ function createOrderItem(item, order, itemIndex) {
   top.append(information, price);
   container.appendChild(top);
 
-  if (
+  if(sku==="CUSTOM-KEYCHAIN"){
+    container.appendChild(createKeychainGallery(item,order,itemIndex));
+  } else if (
     sku === "CUSTOM-PHOTO" ||
     item.type === "custom" ||
     (Array.isArray(item.photos) && item.photos.length)
@@ -685,6 +736,9 @@ function createOrderItem(item, order, itemIndex) {
     );
   }
 
+  if(order.status==="PAID"&&!order.archivedAt&&((sku==="CUSTOM-KEYCHAIN"&&item.keychains?.length)||(sku==="CUSTOM-PHOTO"&&item.photos?.length))){
+    const button=document.createElement("button");button.type="button";button.className="download-button";button.textContent="Send to Print Studio";button.onclick=()=>sendWebsiteItemToStudio(item,order,itemIndex,button);container.append(button);
+  }
   return container;
 }
 
