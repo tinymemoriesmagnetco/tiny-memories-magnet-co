@@ -35,6 +35,11 @@ var worker_default = {
       for (const [key, value] of Object.entries(headers)) responseHeaders.set(key, value);
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers: responseHeaders });
     }
+    if (path === "/api/reviews" && method === "GET") return publicReviews(request, env);
+    if (path === "/api/reviews" && method === "POST") return submitReview(request, env);
+    if (path === "/api/admin/reviews" && method === "GET") return adminReviews(request, env);
+    const reviewMatch = path.match(/^\/api\/admin\/reviews\/([A-Za-z0-9_-]+)\/moderate$/);
+    if (reviewMatch && method === "POST") return moderateReview(request, env, reviewMatch[1]);
     if (path === "/api/health" && method === "GET") {
       return json({
         ok: true,
@@ -2352,6 +2357,103 @@ async function manualOrderAction(request, env, id, action) {
   }
 }
 __name(manualOrderAction, "manualOrderAction");
+// Customer reviews: only published records leave the public API.
+const REVIEW_REASONS = ["spam", "duplicate", "private-information", "abusive-content", "unrelated", "permission-withdrawn"];
+async function publicReviews(request, env) {
+  try {
+    if (!env.DB) return json({error:"Reviews are temporarily unavailable."},503);
+    const url = new URL(request.url);
+    const limit = Math.min(24, Math.max(1, Number.parseInt(url.searchParams.get("limit") || "12",10) || 12));
+    const offset = Math.max(0, Math.min(10000, Number.parseInt(url.searchParams.get("offset") || "0",10) || 0));
+    const {results=[]} = await env.DB.prepare(
+      "SELECT id,first_name AS firstName,rating,body,source,created_at AS createdAt FROM customer_reviews WHERE status='published' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?"
+    ).bind(limit+1,offset).all();
+    return json({reviews:results.slice(0,limit),hasMore:results.length>limit});
+  } catch (error) {
+    console.error("Reviews list error", error);
+    return json({error:"Reviews are temporarily unavailable."},503);
+  }
+}
+async function reviewRateKey(request, env) {
+  const secret = new TextEncoder().encode(String(env.ADMIN_PASSWORD));
+  const key = await crypto.subtle.importKey("raw",secret,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const date = new Date().toISOString().slice(0,10);
+  const bytes = new TextEncoder().encode("tmmc-review-rate-v1:"+date+":"+(request.headers.get("CF-Connecting-IP") || "unknown"));
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC",key,bytes));
+  return Array.from(sig,n=>n.toString(16).padStart(2,"0")).join("");
+}
+async function submitReview(request, env) {
+  if (!isSameSiteRequest(request)) return json({error:"Invalid origin."},403);
+  if (!env.DB || !env.ADMIN_PASSWORD) return json({error:"Reviews are temporarily unavailable."},503);
+  if (!String(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json")) return json({error:"Invalid submission."},415);
+  if (Number(request.headers.get("Content-Length") || 0)>12000) return json({error:"Review is too long."},413);
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength>12000) return json({error:"Review is too long."},413);
+    let data;
+    try {data=JSON.parse(raw)} catch{return json({error:"Invalid submission."},400)}
+    if (!data || typeof data !== "object" || Array.isArray(data)) return json({error:"Invalid submission."},400);
+    if (String(data.website || "").trim()) return json({error:"Unable to submit this review."},400);
+    const firstName = String(data.firstName || "").trim();
+    const body = String(data.body || "").trim();
+    const orderReference = String(data.orderReference || "").trim();
+    const rating = Number(data.rating);
+    if (!/^[\p{L}\p{M}][\p{L}\p{M}'’ .-]{0,39}$/u.test(firstName)) return json({error:"Please enter your first name only."},400);
+    if (!Number.isInteger(rating) || rating<1 || rating>5) return json({error:"Choose a rating from 1 to 5 stars."},400);
+    if (body.length<5 || body.length>1500) return json({error:"Write between 5 and 1,500 characters."},400);
+    if (orderReference.length>80 || (orderReference && !/^[A-Za-z0-9_-]+$/.test(orderReference))) return json({error:"Enter a valid order number or leave it blank."},400);
+    if (data.consent!==true) return json({error:"Please agree to display your first name and review."},400);
+    const rateKey=await reviewRateKey(request,env);
+    const id=crypto.randomUUID();
+    const now=new Date().toISOString();
+    const result=await env.DB.prepare(
+      "INSERT INTO customer_reviews (id,first_name,rating,body,source,order_reference,status,created_at,rate_key) SELECT ?,?,?,?,?,?,'pending',?,? WHERE (SELECT COUNT(*) FROM customer_reviews WHERE rate_key=?) < 5 AND NOT EXISTS (SELECT 1 FROM customer_reviews WHERE rate_key=? AND first_name=? AND rating=? AND body=?)"
+    ).bind(id,firstName,rating,body,"website",orderReference || null,now,rateKey,rateKey,rateKey,firstName,rating,body).run();
+    if (result.meta?.changes!==1) return json({error:"This review may have already been submitted, or the daily submission limit has been reached."},429);
+    // Rate keys are daily, non-public HMAC values, never raw IP addresses.
+    // They are only needed briefly; cleanup failures don't invalidate a saved review.
+    try {await env.DB.prepare("UPDATE customer_reviews SET rate_key=NULL WHERE rate_key IS NOT NULL AND created_at < ?").bind(new Date(Date.now()-3*86400000).toISOString()).run();} catch(error){console.error("Review rate-key cleanup error",error);}
+    return json({ok:true,message:"Thank you! Your review has been submitted for moderation."},201);
+  } catch (error) {
+    console.error("Review submission error",error);
+    return json({error:"Unable to submit your review right now. Please try again later."},503);
+  }
+}
+async function adminReviews(request,env) {
+  const auth=adminError(request,env);
+  if(auth)return auth;
+  if(!isSameSiteRequest(request))return json({error:"Invalid origin."},403);
+  try {
+    const url=new URL(request.url);
+    const status=url.searchParams.get("status") || "pending";
+    if(!["pending","published","hidden"].includes(status))return json({error:"Invalid status."},400);
+    const offset=Math.max(0,Math.min(10000,Number.parseInt(url.searchParams.get("offset") || "0",10)||0));
+    const {results=[]}=await env.DB.prepare(
+      "SELECT id,first_name AS firstName,rating,body,source,order_reference AS orderReference,status,created_at AS createdAt,moderated_at AS moderatedAt,moderation_reason AS moderationReason FROM customer_reviews WHERE status=? ORDER BY created_at DESC,id DESC LIMIT 51 OFFSET ?"
+    ).bind(status,offset).all();
+    return json({reviews:results.slice(0,50),hasMore:results.length>50});
+  }catch(error){console.error("Admin reviews error",error);return json({error:"Unable to load reviews."},503);}
+}
+async function moderateReview(request,env,id) {
+  const auth=adminError(request,env);
+  if(auth)return auth;
+  if(!isSameSiteRequest(request))return json({error:"Invalid origin."},403);
+  if(!/^[A-Za-z0-9_-]{1,80}$/.test(id))return json({error:"Invalid review."},400);
+  try {
+    const input=await request.json();
+    const status=String(input?.status || "");
+    if(!["published","hidden","pending"].includes(status))return json({error:"Invalid status."},400);
+    const row=await env.DB.prepare("SELECT source,status,moderated_at FROM customer_reviews WHERE id=?").bind(id).first();
+    if(!row)return json({error:"Review not found."},404);
+    if(status==="published" && row.source==="facebook" && input.permissionConfirmed!==true)return json({error:"Confirm permission to republish this Facebook recommendation."},400);
+    const reason=status==="hidden"?String(input.reason || ""):null;
+    if(status==="hidden" && !REVIEW_REASONS.includes(reason))return json({error:"Choose a moderation reason. Ratings or criticism are not valid reasons to hide a review."},400);
+    await env.DB.prepare("UPDATE customer_reviews SET status=?,moderated_at=?,moderation_reason=? WHERE id=?")
+      .bind(status,new Date().toISOString(),reason,id).run();
+    return json({ok:true});
+  }catch(error){console.error("Review moderation error",error);return json({error:"Unable to update the review."},503);}
+}
+
 export {
   worker_default as default
 };
