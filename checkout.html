@@ -389,6 +389,7 @@ footer {
     <nav>
       <a href="index.html">Home</a>
       <a href="custom-magnets.html">Custom Photo Magnets</a>
+      <a href="custom-keychains.html">Custom Photo Keychains</a>
       <a href="shop-magnets.html">Shop Magnets</a>
       <a href="specialty-group-magnets.html">Specialty Groups</a>
       <a href="save-the-date-magnets.html">Save the Dates</a>
@@ -606,7 +607,7 @@ footer {
           </div>
 
           <p class="hint">
-            Handmade and seasonal bundle discounts are applied automatically.
+            Ready-made magnet bundle discounts are applied automatically.
             Custom photo, specialty, and Save the Date sets are priced separately.
           </p>
 
@@ -782,6 +783,16 @@ function saveCart(cart) {
   localStorage.setItem(CART_KEY, JSON.stringify(cart));
 }
 
+// Confirmed custom photo pricing; independent of ready-made magnet pricing.
+const CUSTOM_PHOTO_PRICES = Object.freeze({1:5, 3:12, 6:24, 9:33, 12:42, 18:60});
+
+function customPhotoBundleTotal(quantity) {
+  if (!Object.prototype.hasOwnProperty.call(CUSTOM_PHOTO_PRICES, quantity)) {
+    throw Error("Please remove the custom photo bundle and choose a current bundle size (1, 3, 6, 9, 12 or 18).");
+  }
+  return CUSTOM_PHOTO_PRICES[quantity];
+}
+
 function bundleTotal(quantity) {
   let remaining = quantity;
   let total = Math.floor(remaining / 9) * 24;
@@ -853,7 +864,7 @@ function cartPricing(cart) {
       type === "custom" &&
       sku === "CUSTOM-PHOTO"
     ) {
-      customPhotoTotal += bundleTotal(quantity);
+      customPhotoTotal += customPhotoBundleTotal(quantity);
 
     } else if (
       (type === "handmade" || type === "seasonal" || sku.startsWith("SEA-")) &&
@@ -1090,7 +1101,7 @@ function getItemDisplayPrice(item) {
   if (sku === "SAVE-DATE-SET") return money(SAVE_DATE_PRICES[quantity]);
 
   if (sku === "CUSTOM-PHOTO") {
-    return money(bundleTotal(quantity));
+    return money(customPhotoBundleTotal(quantity));
   }
 
   return money(3 * quantity) + "*";
@@ -1255,7 +1266,7 @@ function renderOrder() {
 
       note.className = "hint";
       note.textContent =
-        "* Handmade and seasonal bundle discounts are included " +
+        "* Ready-made magnet bundle discounts are included " +
         "in the merchandise subtotal.";
 
       list.appendChild(note);
