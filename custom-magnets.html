@@ -1016,17 +1016,20 @@
         ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
 
-    function exportPhoto(photo) {
+    function exportPhoto(photo, maxLength) {
         const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 1000;
-        drawPhoto(photo, canvas);
-        // Keep large bundles practical within the existing browser-cart storage.
-        let dataUrl;
-        for (const quality of [0.84, 0.76, 0.68, 0.60]) {
-            dataUrl = canvas.toDataURL("image/jpeg", quality);
-            if (dataUrl.length <= 175000) break;
+        // Prefer a full 1000px square. Compress/downsample only as much as needed.
+        for (const size of [1000, 900, 800, 720, 640]) {
+            canvas.width = canvas.height = size;
+            drawPhoto(photo, canvas);
+            for (const quality of [0.84, 0.76, 0.68, 0.60, 0.52, 0.44]) {
+                const dataUrl = canvas.toDataURL("image/jpeg", quality);
+                if (dataUrl.startsWith("data:image/jpeg;base64,") && dataUrl.length <= maxLength) {
+                    return { name: photo.name.slice(0, 150), dataUrl };
+                }
+            }
         }
-        return { name: photo.name, dataUrl };
+        throw new Error("Your photos exceed the order storage limit. Try a smaller bundle or place separate orders.");
     }
 
     function renderPhotos() {
@@ -1248,10 +1251,16 @@
         }
         let photos;
         try {
-            photos = selectedPhotos.map(exportPhoto);
+            // Reserve space for instructions, item metadata and other items already in the cart.
+            const existingCartBytes = new TextEncoder().encode(JSON.stringify(cart)).byteLength;
+            const maxLength = Math.min(175000, Math.floor((1_600_000 - existingCartBytes - 12000) / quantity));
+            if (maxLength < 45000) {
+                throw new Error("Your cart has too many photos to save safely. Please check out separately for the existing items first.");
+            }
+            photos = selectedPhotos.map(photo => exportPhoto(photo, maxLength));
         } catch (error) {
             console.error(error);
-            showError("Your edited photos could not be saved. Please try again.");
+            showError(error.message || "Your edited photos could not be saved. Please try again.");
             return;
         }
         const customItem = {
