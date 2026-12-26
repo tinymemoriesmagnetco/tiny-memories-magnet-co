@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Review Moderation | Tiny Memories</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#fbf8f2;color:#364333;font:16px/1.55 system-ui;padding:24px}main{max-width:850px;margin:auto}h1,h2{font-family:Georgia,serif;font-weight:normal;color:#52664d}h1{font-size:36px;line-height:1.15}h2{font-size:22px;margin:0 0 10px}input,button,select{font:inherit;border:1px solid #aab5a4;border-radius:8px;padding:10px;color:#364333;background:white}button{background:#748b70;color:white;cursor:pointer}button:disabled{opacity:.6;cursor:wait}button.alt{background:white;color:#52664d}button.hide{background:#a66b76}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a66b76;outline-offset:3px}article,.panel{background:#fffdf9;border:1px solid #ddd7ca;border-radius:14px;padding:20px;margin:14px 0}small,.hint{color:#646960;font-size:13px}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}.body{white-space:pre-wrap;overflow-wrap:anywhere}.error{color:#9a3535}.status{font-size:13px;color:#52664d}label{font-weight:600}input[type=password]{max-width:100%}.private{border-top:1px solid #ddd7ca;padding-top:12px;font-size:14px;overflow-wrap:anywhere}h2{overflow-wrap:anywhere}
+</style></head>
+<body><main><h1>Customer Review Moderation ♡</h1><p>Private staff page. Use your existing admin password. Do not share it with customers.</p>
+<div class="panel"><form id="login"><label for="password">Admin password</label><div class="actions"><input id="password" type="password" autocomplete="current-password" required><button type="submit" id="load">Load Reviews</button><button type="button" class="alt" id="logout">Lock Page</button></div></form>
+<p class="hint">Publish genuine reviews regardless of rating. Hide only spam, duplicates, private information, abusive or unrelated content, or when permission is withdrawn. For Facebook recommendations, confirm permission before publishing.</p>
+<div class="actions"><label for="view">Show</label><select id="view"><option value="pending">Pending</option><option value="published">Published</option><option value="hidden">Hidden</option></select></div></div>
+<p id="message" role="status"></p><div id="orders"></div><div class="actions"><button type="button" class="alt" id="previous" hidden>Previous</button><button type="button" class="alt" id="next" hidden>Next</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const reasons=[['spam','Spam'],['duplicate','Duplicate'],['private-information','Private information'],['abusive-content','Abusive content'],['unrelated','Unrelated content'],['permission-withdrawn','Permission withdrawn']];
+let password='',offset=0,sequence=0,busy=false;
+function message(text,error=false){$('message').textContent=text;$('message').className=error?'error':'';}
+async function api(path,options={}){
+ const response=await fetch(path,{...options,cache:'no-store',headers:{'x-admin-password':password,...options.headers}});
+ const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||'Request failed');return data;
+}
+function clear(){ $('orders').replaceChildren();$('previous').hidden=true;$('next').hidden=true; }
+function lock(){sequence++;password='';$('password').value='';clear();busy=false;$('load').disabled=false;message('Page locked.');}
+function make(tag,text,cls){const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;}
+function button(label,fn,cls){const b=make('button',label,cls);b.type='button';b.onclick=fn;return b;}
+async function load(){
+ if(!password){clear();message('Enter the admin password and click Load Reviews.',true);return;}
+ const token=++sequence;clear();busy=true;$('load').disabled=true;message('Loading reviews…');
+ try{const data=await api('/api/admin/reviews?status='+encodeURIComponent($('view').value)+'&offset='+offset);
+ if(token!==sequence)return;
+ for(const r of data.reviews)$('orders').append(card(r));
+ $('previous').hidden=offset===0;$('next').hidden=!data.hasMore;
+ message(data.reviews.length?'Showing '+data.reviews.length+' '+$('view').value+' review(s).':'No '+$('view').value+' reviews.');
+ }catch(e){if(token!==sequence)return;clear();message(e.message,true);}
+ finally{if(token===sequence){busy=false;$('load').disabled=false;}}
+}
+function card(r){
+ const c=document.createElement('article');c.append(make('h2',r.firstName+' · '+(r.source==='facebook'?'Facebook recommendation':r.rating+' / 5 stars')));
+ c.append(make('p',r.body,'body'));c.append(make('p','Status: '+r.status+' · '+(r.source==='facebook'?'Facebook':'Website'),'status'));
+ c.append(make('p','Private order reference: '+(r.orderReference||'Not supplied'),'private'));
+ if(r.moderationReason)c.append(make('p','Moderation reason: '+r.moderationReason,'hint'));
+ const actions=document.createElement('div');actions.className='actions';
+ if(r.status!=='published')actions.append(button('Publish',()=>{
+   if(r.source==='facebook'&&!confirm('Have you confirmed permission to republish this Facebook recommendation?'))return;
+   if(r.source!=='facebook'&&!confirm('Publish this review publicly?'))return;
+   moderate(r,'published',{permissionConfirmed:r.source==='facebook'});
+ }));
+ if(r.status!=='hidden'){
+   const reason=document.createElement('select');reason.setAttribute('aria-label','Reason to hide '+r.firstName+' review');reason.append(new Option('Choose hide reason',''));
+   for(const [v,l] of reasons)reason.append(new Option(l,v));
+   actions.append(reason,button('Hide',()=>{if(!reason.value){message('Choose a moderation reason first.',true);return;}if(confirm('Hide this review for the selected moderation reason?'))moderate(r,'hidden',{reason:reason.value});},'hide'));
+ }
+ if(r.status!=='pending')actions.append(button('Return to Pending',()=>{if(confirm('Move this review back to pending?'))moderate(r,'pending',{});},'alt'));
+ c.append(actions);return c;
+}
+async function moderate(r,status,extras){
+ if(busy||!password)return;busy=true;const token=sequence;const controls=[...$('orders').querySelectorAll('button,select')];controls.forEach(b=>b.disabled=true);message('Saving…');
+ try{await api('/api/admin/reviews/'+encodeURIComponent(r.id)+'/moderate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status,...extras})});if(token===sequence){offset=0;await load();}}
+ catch(e){if(token===sequence){message(e.message,true);controls.forEach(b=>b.disabled=false);}}
+ finally{if(token===sequence)busy=false;}
+}
+$('login').onsubmit=e=>{e.preventDefault();password=$('password').value;offset=0;load();};
+$('logout').onclick=lock;$('view').onchange=()=>{offset=0;load();};
+$('previous').onclick=()=>{offset=Math.max(0,offset-50);load();};$('next').onclick=()=>{offset+=50;load();};
+</script></body></html>
