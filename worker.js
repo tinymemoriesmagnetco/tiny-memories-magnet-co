@@ -41,6 +41,7 @@ var worker_default = {
         environment: env.PAYPAL_ENV || "sandbox"
       });
     }
+    if (path === "/api/keychains/config" && method === "GET") return json(keychainConfig(env));
     if (path === "/api/paypal-config" && method === "GET") {
       if (!env.PAYPAL_CLIENT_ID) {
         return json(
@@ -167,6 +168,36 @@ __name(calculateReadyMadeTotal, "calculateReadyMadeTotal");
 // Website custom photo magnet prices. Ready-made and vendor prices remain separate.
 var CUSTOM_PHOTO_PRICES = Object.freeze({ 1: 5, 3: 12, 6: 24, 9: 33, 12: 42, 18: 60 });
 var MAX_ORDER_ITEMS_BYTES = 1_750_000;
+var KEYCHAIN_PRICES = Object.freeze({1:8,2:14,3:18});
+var KEYCHAIN_COLORS = Object.freeze(["Mustard Yellow","Classic Black","Charcoal Gray","Brick Red","Cognac Brown","Cherry Red","Sunshine Yellow","Mint Green","Baby Blue","Lavender","Peach Pink","Blush Pink","Ivory White","Warm Beige"]);
+function keychainWeights(env) {
+  try {
+    const raw = JSON.parse(String(env?.KEYCHAIN_PACKED_WEIGHTS_OZ || '{"1":1.9,"2":1.9,"3":5.7}'));
+    if (![1,2,3].every(n => typeof raw[n] === "number" && Number.isFinite(raw[n]) && raw[n] > 0 && raw[n] <= 160)) return null;
+    return raw;
+  } catch { return null; }
+}
+function keychainConfig(env) {
+  const unavailable = new Set(String(env?.KEYCHAIN_UNAVAILABLE_COLORS || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean));
+  return {enabled: String(env?.KEYCHAIN_ORDERING_ENABLED || "").trim().toLowerCase() === "true",
+    prices: KEYCHAIN_PRICES, availableColors: KEYCHAIN_COLORS.filter(c => !unavailable.has(c.toLowerCase())),
+    vendorMagnetPrices: CUSTOM_PHOTO_PRICES, shippingReady: !!keychainWeights(env)};
+}
+function validateKeychainChoices(choices, quantity, env) {
+  const config = keychainConfig(env);
+  if (!config.enabled) throw Error("Online keychain ordering is not enabled yet.");
+  if (!Object.hasOwn(KEYCHAIN_PRICES, quantity) || !Array.isArray(choices) || choices.length !== quantity) throw Error("Choose a valid keychain bundle and customize each keychain.");
+  return choices.map((e,i) => {
+    if (!e || !config.availableColors.includes(e.color)) throw Error("Choose an available strap color for keychain " + (i+1) + ".");
+    if (!["logo","photo"].includes(e.backType)) throw Error("Choose a back design for keychain " + (i+1) + ".");
+    return {color:e.color,backType:e.backType};
+  });
+}
+function cleanKeychainPhoto(photo, label) {
+  const dataUrl = typeof photo?.dataUrl === "string" ? photo.dataUrl : "";
+  if (!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(dataUrl)) throw Error("Please upload a valid " + label + " photo.");
+  return {name:String(photo?.name || label + ".jpg").slice(0,150),dataUrl};
+}
 function calculateCustomPhotoTotal(quantity) {
   if (!Object.prototype.hasOwnProperty.call(CUSTOM_PHOTO_PRICES, quantity)) {
     throw new Error("Please choose a current custom photo bundle size: 1, 3, 6, 9, 12 or 18.");
@@ -223,7 +254,7 @@ async function awardBlackFriday(env, orderID) {
   return !!await env.DB.prepare("SELECT slot FROM black_friday_rewards WHERE paypal_order_id = ?").bind(orderID).first();
 }
 __name(awardBlackFriday, "awardBlackFriday");
-function priceCart(items) {
+function priceCart(items, env = {}) {
   let handmadeQuantity = 0;
   let customPhotoTotal = 0;
   let specialtyTotal = 0;
@@ -322,6 +353,17 @@ function priceCart(items) {
       ).slice(0, 100);
       clean.lineTotal = quantity * SPECIALTY_NAME_PRICES[magnetCount];
       specialtyTotal += clean.lineTotal;
+    } else if (sku === "CUSTOM-KEYCHAIN" && type === "keychain") {
+      const choices = validateKeychainChoices(item.keychains, quantity, env);
+      clean.photos = [];
+      clean.type = "keychain";
+      clean.keychains = choices.map((choice,i) => ({
+        ...choice,
+        frontPhoto: cleanKeychainPhoto(item.keychains[i].frontPhoto, "keychain " + (i+1) + " front"),
+        ...(choice.backType === "photo" ? {backPhoto:cleanKeychainPhoto(item.keychains[i].backPhoto, "keychain " + (i+1) + " back")} : {})
+      }));
+      clean.lineTotal = KEYCHAIN_PRICES[quantity];
+      specialtyTotal += clean.lineTotal;
     } else if (type === "custom" && sku === "CUSTOM-PHOTO") {
       clean.lineTotal = calculateCustomPhotoTotal(quantity);
       if (clean.photos.length !== quantity) {
@@ -359,7 +401,7 @@ function priceCart(items) {
   };
 }
 __name(priceCart, "priceCart");
-function shippingParcelList(items) {
+function shippingParcelList(items, env = {}) {
   const parcels = [];
   let looseMagnets = 0;
   function addBox(magnetCount) {
@@ -406,6 +448,10 @@ function shippingParcelList(items) {
         throw new Error("Invalid custom name magnet count.");
       }
       looseMagnets += qty * count;
+    } else if (sku === "CUSTOM-KEYCHAIN") {
+      const weights = keychainWeights(env);
+      if (!weights || !Object.hasOwn(KEYCHAIN_PRICES, qty)) throw Error("Keychain shipping is not available yet. Arrange local pickup with Carmen and use PICKUP, or contact the shop.");
+      parcels.push({length:"4",width:"4",height:"2",distance_unit:"in",weight:String(weights[qty]),mass_unit:"oz"});
     } else if (sku === "CUSTOM-PHOTO" || /^(?:MAG|SEA)-[A-Z0-9-]+$/.test(sku)) {
       looseMagnets += qty;
     } else {
@@ -469,7 +515,7 @@ async function shippingCalculation(items, shipping, env) {
       body: JSON.stringify({
         address_from: origin,
         address_to: dest,
-        parcels: shippingParcelList(items),
+        parcels: shippingParcelList(items, env),
         async: false
       })
     }
@@ -516,7 +562,7 @@ async function shippingQuoteEndpoint(request, env) {
     if (!items.length || items.length > 100) {
       return json({ error: "Invalid cart." }, 400);
     }
-    priceCart(items);
+    priceCart(items, env);
     const quote = await shippingCalculation(
       items,
       body.shipping || {},
@@ -585,7 +631,7 @@ async function createOrder(request, env) {
     }
     let priced;
     try {
-      priced = priceCart(items);
+      priced = priceCart(items, env);
     } catch (error) {
       return json({ error: error.message }, 400);
     }
@@ -1734,7 +1780,7 @@ async function validateDiscount(request, env) {
     const email = normalizedEmail(body.email);
     if (code === "BLACKFRIDAY" && code === blackFridayCode(env)) {
       try {
-        const priced2 = priceCart(Array.isArray(body.cart) ? body.cart : Array.isArray(body.items) ? body.items : []);
+        const priced2 = priceCart(Array.isArray(body.cart) ? body.cart : Array.isArray(body.items) ? body.items : [], env);
         const discountAmount2 = calculateBlackFridayDiscount(env, priced2);
         return json({ valid: true, discountCode: code, discountAmount: discountAmount2, merchandiseTotal: priced2.merchandiseTotal });
       } catch (error) {
@@ -1762,7 +1808,7 @@ async function validateDiscount(request, env) {
     }
     let priced;
     try {
-      priced = priceCart(items);
+      priced = priceCart(items, env);
     } catch (error) {
       return json({
         valid: false,
@@ -1967,9 +2013,19 @@ async function submitSaveDateRequest(request, env) {
   }
 }
 __name(submitSaveDateRequest, "submitSaveDateRequest");
-var VENDOR_PRICES = { 1: 3, 3: 9, 6: 18, 9: 24 };
+var VENDOR_PRICES = CUSTOM_PHOTO_PRICES;
 var VENDOR_MAX_PHOTO_BYTES = 15 * 1024 * 1024;
-var VENDOR_MAX_REQUEST_BYTES = 9 * VENDOR_MAX_PHOTO_BYTES + 1e6;
+var VENDOR_MAX_REQUEST_BYTES = 25 * 1024 * 1024;
+function vendorPhotoRecord(raw) {
+  const value = JSON.parse(raw || "[]");
+  if (Array.isArray(value)) return {keys:value,productType:"magnet",keychains:[]};
+  if (!value || !Array.isArray(value.keys)) throw Error("Invalid vendor photo record.");
+  return {keys:value.keys,productType:value.productType==="keychain"?"keychain":"magnet",keychains:Array.isArray(value.keychains)?value.keychains:[]};
+}
+function vendorRecordFields(raw) {
+  const record = vendorPhotoRecord(raw);
+  return {photoCount:record.keys.length,productType:record.productType,keychains:record.keychains};
+}
 function vendorOriginOK(request) {
   const origin = request.headers.get("Origin");
   return !origin || origin === new URL(request.url).origin;
@@ -1999,9 +2055,22 @@ async function submitVendorOrder(request, env) {
     const notes = String(form.get("notes") || "").trim().slice(0, 500);
     const quantity = Number(form.get("bundle"));
     const photos = form.getAll("photos");
-    if (!name || !Object.hasOwn(VENDOR_PRICES, quantity) || photos.length !== quantity) {
-      return json({ error: "Enter your name and upload exactly one photo per magnet." }, 400);
+    const productType = String(form.get("productType") || "magnet");
+    if (!name || !["magnet","keychain"].includes(productType)) return json({error:"Enter your name and select a product."},400);
+    let keychains = [], total;
+    if (productType === "keychain") {
+      let choices;
+      try { choices = validateKeychainChoices(JSON.parse(String(form.get("keychains") || "[]")), quantity, env); }
+      catch (error) { return json({error:error.message},400); }
+      let next = 1;
+      keychains = choices.map(choice => ({...choice,frontIndex:next++,...(choice.backType==="photo"?{backIndex:next++}:{})}));
+      if (photos.length !== next-1) return json({error:"Upload the selected front and back photos for each keychain."},400);
+      total = KEYCHAIN_PRICES[quantity];
+    } else {
+      if (!Object.hasOwn(VENDOR_PRICES, quantity) || photos.length !== quantity) return json({ error: "Enter your name and upload exactly one photo per magnet." }, 400);
+      total = VENDOR_PRICES[quantity];
     }
+    if (photos.reduce((sum,p)=>sum+(typeof p==="string"?0:p.size||0),0) > VENDOR_MAX_REQUEST_BYTES-1e6) return json({error:"Photos exceed the order upload limit."},413);
     const validated = [];
     for (const photo of photos) {
       if (typeof photo === "string" || !photo.size || photo.size > VENDOR_MAX_PHOTO_BYTES) {
@@ -2034,11 +2103,11 @@ async function submitVendorOrder(request, env) {
       contact,
       notes,
       quantity,
-      VENDOR_PRICES[quantity],
-      JSON.stringify(photoKeys)
+      total,
+      JSON.stringify(productType==="keychain" ? {keys:photoKeys,productType,keychains} : photoKeys)
     ).run();
     saved = true;
-    return json({ orderId, quantity, total: VENDOR_PRICES[quantity], status: "AWAITING_PAYMENT" }, 201);
+    return json({ orderId, quantity, total, productType, status: "AWAITING_PAYMENT" }, 201);
   } catch (err) {
     console.error("Vendor order error:", err);
     return json({ error: "Unable to save order. Please ask for help at the booth." }, 500);
@@ -2074,7 +2143,7 @@ async function listVendorOrders(request, env) {
       paidAt: r.paid_at,
       readyAt: r.ready_at,
       pickedUpAt: r.picked_up_at,
-      photoCount: JSON.parse(r.photo_keys_json).length
+      ...vendorRecordFields(r.photo_keys_json)
     })));
   } catch (e) {
     console.error(e);
@@ -2089,7 +2158,7 @@ async function getVendorPhoto(request, env, id, index) {
   if (!/^VM-[0-9A-F]{8}$/.test(id) || !Number.isSafeInteger(index)) return json({ error: "Invalid photo." }, 400);
   const row = await env.DB.prepare("SELECT photo_keys_json FROM vendor_orders WHERE id=?").bind(id).first();
   if (!row) return json({ error: "Order not found." }, 404);
-  const keys = JSON.parse(row.photo_keys_json);
+  const keys = vendorPhotoRecord(row.photo_keys_json).keys;
   if (index < 1 || index > keys.length) return json({ error: "Photo not found." }, 404);
   const object = await env.VENDOR_PHOTOS.get(keys[index - 1]);
   if (!object) return json({ error: "Photo missing from storage." }, 404);
@@ -2164,7 +2233,7 @@ async function listArchivedVendorOrders(request, env) {
       paidAt: r.paid_at,
       readyAt: r.ready_at,
       pickedUpAt: r.picked_up_at,
-      photoCount: JSON.parse(r.photo_keys_json || "[]").length
+      ...vendorRecordFields(r.photo_keys_json)
     })));
   } catch (e) {
     console.error("Vendor history failed", e);
@@ -2181,7 +2250,7 @@ async function deleteArchivedVendorOrder(request, env, id) {
     const row = await env.DB.prepare(`SELECT photo_keys_json FROM vendor_orders
       WHERE id=? AND archived_at IS NOT NULL AND status='PICKED_UP'`).bind(id).first();
     if (!row) return json({ error: "Only archived, picked-up orders can be deleted." }, 409);
-    const keys = JSON.parse(row.photo_keys_json || "[]");
+    const keys = vendorPhotoRecord(row.photo_keys_json).keys;
     for (const key of keys) await env.VENDOR_PHOTOS.delete(key);
     const deleted = await env.DB.prepare(`DELETE FROM vendor_orders WHERE id=? AND archived_at IS NOT NULL
       AND status='PICKED_UP'`).bind(id).run();
@@ -2197,14 +2266,16 @@ async function cleanupOldVendorPhotos(env) {
   if (!env.DB || !env.VENDOR_PHOTOS) return;
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1e3).toISOString();
   const result = await env.DB.prepare(`SELECT id,photo_keys_json FROM vendor_orders
-    WHERE status='PICKED_UP' AND created_at < ? AND photo_keys_json != '[]'
+    WHERE status='PICKED_UP' AND created_at < ? AND (CASE WHEN json_type(photo_keys_json)='array' THEN json_array_length(photo_keys_json) ELSE json_array_length(photo_keys_json,'$.keys') END) > 0
     ORDER BY created_at ASC LIMIT 100`).bind(cutoff).all();
   for (const row of result.results || []) {
     try {
-      const keys = JSON.parse(row.photo_keys_json || "[]");
+      const keys = vendorPhotoRecord(row.photo_keys_json).keys;
       for (const key of keys) await env.VENDOR_PHOTOS.delete(key);
-      await env.DB.prepare(`UPDATE vendor_orders SET photo_keys_json='[]'
-        WHERE id=? AND status='PICKED_UP' AND photo_keys_json=?`).bind(row.id, row.photo_keys_json).run();
+      const record = vendorPhotoRecord(row.photo_keys_json);
+      const empty = record.productType === "keychain" ? JSON.stringify({...record,keys:[]}) : "[]";
+      await env.DB.prepare(`UPDATE vendor_orders SET photo_keys_json=?
+        WHERE id=? AND status='PICKED_UP' AND photo_keys_json=?`).bind(empty,row.id,row.photo_keys_json).run();
     } catch (e) {
       console.error("Vendor photo cleanup failed", row.id, e);
     }
