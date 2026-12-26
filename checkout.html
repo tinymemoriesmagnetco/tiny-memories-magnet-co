@@ -608,7 +608,7 @@ footer {
 
           <p class="hint">
             Ready-made magnet bundle discounts are applied automatically.
-            Custom photo, specialty, and Save the Date sets are priced separately.
+            Custom photo magnets, keychains, specialty and Save the Date sets are priced separately.
           </p>
 
           <a class="button" href="shop-magnets.html">
@@ -668,6 +668,7 @@ function calculateShipping(cart) {
   if (cart.some(item => String(item.sku || "").trim().toUpperCase() === "SAVE-DATE-SET")) return null;
   return liveShippingQuote;
 }
+const KEYCHAIN_PRICES = Object.freeze({1:8,2:14,3:18});
 const SAVE_DATE_PRICES = {50:125,75:172.5,100:200,150:270,200:320};
 
 const SET_PRICES = {
@@ -857,6 +858,12 @@ function cartPricing(cart) {
 
       specialtyTotal += NAME_PRICES[count] * quantity;
 
+    } else if (sku === "CUSTOM-KEYCHAIN" && type === "keychain") {
+      if (!Object.hasOwn(KEYCHAIN_PRICES, quantity) || !Array.isArray(item.keychains) || item.keychains.length !== quantity ||
+          item.keychains.some(e => !e.color || !e.frontPhoto?.dataUrl || !["logo","photo"].includes(e.backType) || (e.backType === "photo" && !e.backPhoto?.dataUrl))) {
+        throw Error("Please remove and recreate the invalid keychain bundle.");
+      }
+      specialtyTotal += KEYCHAIN_PRICES[quantity];
     } else if (
       type === "custom" &&
       sku === "CUSTOM-PHOTO"
@@ -973,7 +980,7 @@ function changeQuantity(index, change) {
 
   // Custom photo orders contain an exact set of uploaded photos.
   // Quantity changes here must not add magnets without photos.
-  if (sku === "CUSTOM-PHOTO" || sku === "SAVE-DATE-SET") {
+  if (sku === "CUSTOM-PHOTO" || sku === "SAVE-DATE-SET" || sku === "CUSTOM-KEYCHAIN") {
     showStatus(
       "To change this custom order, remove it and create a new one with the correct details.",
       "error"
@@ -1044,6 +1051,7 @@ function getItemImage(item) {
     return images[sku];
   }
 
+  if (sku === "CUSTOM-KEYCHAIN") return item.keychains?.[0]?.frontPhoto?.dataUrl || null;
   if (
     (sku === "CUSTOM-PHOTO" || sku === "SAVE-DATE-SET") &&
     Array.isArray(item.photos)
@@ -1095,6 +1103,7 @@ function getItemDisplayPrice(item) {
     );
   }
 
+  if (sku === "CUSTOM-KEYCHAIN") return money(KEYCHAIN_PRICES[quantity]);
   if (sku === "SAVE-DATE-SET") return money(SAVE_DATE_PRICES[quantity]);
 
   if (sku === "CUSTOM-PHOTO") {
@@ -1172,6 +1181,8 @@ function renderOrder() {
           " · Color: " +
           (item.color || "Not specified");
 
+      } else if (sku === "CUSTOM-KEYCHAIN") {
+        details.textContent = quantity + " custom keychain(s) · " + item.keychains.map((e,i) => " #" + (i+1) + " " + e.color + " (" + (e.backType==="logo"?"logo back":"two photos") + ")").join(" · ");
       } else if (sku === "CUSTOM-PHOTO") {
         details.textContent =
           "Custom photo bundle · " +
@@ -1192,7 +1203,7 @@ function renderOrder() {
       const controls = document.createElement("div");
       controls.className = "item-controls";
 
-      if (sku === "CUSTOM-PHOTO" || sku === "SAVE-DATE-SET") {
+      if (sku === "CUSTOM-PHOTO" || sku === "SAVE-DATE-SET" || sku === "CUSTOM-KEYCHAIN") {
         const fixedQty = document.createElement("span");
 
         fixedQty.className = "hint";
@@ -1272,6 +1283,12 @@ function renderOrder() {
     document.getElementById("subtotal").textContent =
       money(totals.subtotal);
 
+    if (cart.some(item => item.sku === "CUSTOM-KEYCHAIN")) {
+      const note = document.createElement("p");
+      note.className = "hint";
+      note.textContent = "Keychain bundles ship in their own small box. Live shipping rates are calculated at checkout; for arranged local pickup, apply PICKUP.";
+      list.appendChild(note);
+    }
     document.getElementById("shippingLabel").textContent = appliedPromoCode === "PICKUP" ? "Local pickup / delivery" : "Shipping";
     document.getElementById("shipping").textContent =
       appliedPromoCode === "PICKUP" ? "FREE" : (calculateShipping(cart) === null ?
